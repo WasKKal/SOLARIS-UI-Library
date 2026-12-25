@@ -191,13 +191,18 @@ function Solaris.CreateWindow(opts)
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 1 })
     corner(main, radius); stroke(main, C.Edge, 2, 0)
     self.main = main
+    local border = inst("Frame", main, { Name = "Border", Size = UDim2.new(1, -2, 1, -2),
+        Position = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 70 })
+    corner(border, radius - 1); stroke(border, C.Edge, 2, 0)
     local mainScale = inst("UIScale", main, { Scale = baseScale })
     self.Scale = mainScale
 
-    local banner = inst("CanvasGroup", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
-        BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 2 })
-    corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
+    local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
     banner.Active = true
+    local bannerFill = inst("Frame", banner, { Name = "BannerFill", Size = UDim2.fromOffset(W, 96 + radius),
+        BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 1 })
+    corner(bannerFill, radius); grad(bannerFill, C.Sun, C.Rose, 0)
     local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(270, 132), Position = UDim2.new(1, -270, 0, -20),
         BackgroundTransparency = 1, ZIndex = 2 })
     for i = 1, 7 do
@@ -209,16 +214,16 @@ function Solaris.CreateWindow(opts)
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
     bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
     if opts.ShowRPM ~= false then
-        local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 6.5),
+        local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(558, 11),
             BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
-        corner(badge, 36); stroke(badge, C.Ink, 2, 0)
-        local b78 = label(badge, opts.RPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-        b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 10); b78.ZIndex = 4
-        local brpm = label(badge, "RPM", 10, C.Rose, true, Enum.TextXAlignment.Center)
-        brpm.Size = UDim2.new(1, 0, 0.30, 0); brpm.Position = UDim2.new(0, 0, 0.56, 0); brpm.ZIndex = 4
+        corner(badge, 30); stroke(badge, C.Ink, 2, 0)
+        local b78 = label(badge, opts.RPM or "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+        b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 9); b78.ZIndex = 4
+        local brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
+        brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = 4
     end
 
-    inst("Frame", banner, { Size = UDim2.fromOffset(1, 64), Position = UDim2.fromOffset(494, 7),
+    inst("Frame", banner, { Size = UDim2.fromOffset(1, 62), Position = UDim2.fromOffset(494, 10),
         BackgroundColor3 = C.Ink, BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 3 })
     local function ctrlBar(parent, w, rot, col, z)
         local b = inst("Frame", parent, { Size = UDim2.fromOffset(w, 2), AnchorPoint = Vector2.new(0.5, 0.5),
@@ -228,22 +233,22 @@ function Solaris.CreateWindow(opts)
         return b
     end
     local function ctrlButton(y, bg, fg, name)
-        local sh = inst("Frame", banner, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(509, y + 1),
+        local sh = inst("Frame", banner, { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(511, y + 1),
             BackgroundColor3 = C.Ink, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3 })
-        corner(sh, 11)
-        local b = inst("TextButton", banner, { Name = name, Size = UDim2.fromOffset(22, 22),
-            Position = UDim2.fromOffset(508, y), BackgroundColor3 = bg, BorderSizePixel = 0,
+        corner(sh, 9)
+        local b = inst("TextButton", banner, { Name = name, Size = UDim2.fromOffset(18, 18),
+            Position = UDim2.fromOffset(510, y), BackgroundColor3 = bg, BorderSizePixel = 0,
             Text = "", AutoButtonColor = false, ZIndex = 4 })
-        corner(b, 11); stroke(b, C.Ink, 1.2, 0)
+        corner(b, 9); stroke(b, C.Ink, 1.2, 0)
         return b, sh
     end
-    local closeBtn, closeSh = ctrlButton(3, C.Ink, C.Paper, "Close")
-    local closeX = label(closeBtn, "×", 15, C.Paper, true, Enum.TextXAlignment.Center, FONT_B)
+    local closeBtn, closeSh = ctrlButton(11, C.Ink, C.Paper, "Close")
+    local closeX = label(closeBtn, "×", 13, C.Paper, true, Enum.TextXAlignment.Center, FONT_B)
     closeX.Size = UDim2.new(1, 0, 1, 0); closeX.Position = UDim2.fromOffset(0, -1); closeX.ZIndex = 5
-    local hideBtn, hideSh = ctrlButton(29, C.Paper, C.Ink, "Hide")
-    ctrlBar(hideBtn, 10, 0, C.Ink, 5)
-    local scaleBtn, scaleSh = ctrlButton(55, C.Paper, C.Ink, "Scale")
-    local scaleTx = label(scaleBtn, tostring(math.floor(baseScale * 100 + 0.5)), 8, C.Ink, true,
+    local hideBtn, hideSh = ctrlButton(32, C.Paper, C.Ink, "Hide")
+    ctrlBar(hideBtn, 8, 0, C.Ink, 5)
+    local scaleBtn, scaleSh = ctrlButton(53, C.Paper, C.Ink, "Scale")
+    local scaleTx = label(scaleBtn, tostring(math.floor(baseScale * 100 + 0.5)), 7, C.Ink, true,
         Enum.TextXAlignment.Center, FONT_D)
     scaleTx.Size = UDim2.new(1, 0, 1, 0); scaleTx.Position = UDim2.fromOffset(0, -0.5); scaleTx.ZIndex = 5
 
