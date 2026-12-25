@@ -161,7 +161,7 @@ function Solaris.CreateWindow(opts)
     local stripeHolder = inst("Frame", banner, { Size = UDim2.fromOffset(260, 92), Position = UDim2.new(1, -270, 0, 0),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
     for i = 1, 7 do
-        inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 220), Position = UDim2.fromOffset(i * 34 - 20, -78),
+        inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 300), Position = UDim2.fromOffset(i * 34 - 20, -130),
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
     local bt = label(banner, "SOLARIS", 34, C.Ink, true, nil, FONT_D); bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
@@ -169,8 +169,8 @@ function Solaris.CreateWindow(opts)
     local badge = inst("Frame", banner, { Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(552, 6),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
     corner(badge, 30); stroke(badge, C.Ink, 2, 0)
-    local b78 = label(badge, "78", 24, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-    b78.Size = UDim2.new(1, 0, 0.62, 0); b78.Position = UDim2.new(0, 0, 0, 2); b78.ZIndex = 4
+    local b78 = label(badge, "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+    b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 9); b78.ZIndex = 4
     local brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
     brpm.Size = UDim2.new(1, 0, 0.34, 0); brpm.Position = UDim2.new(0, 0, 0.62, 0); brpm.ZIndex = 4
 
@@ -229,24 +229,45 @@ function Solaris.CreateWindow(opts)
 
     local cap = inst("Frame", banner, { Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 80),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 2 })
-    for i = 1, 3 do
-        inst("Frame", cap, { Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(12 + (i - 1) * 14, 2),
-            BackgroundColor3 = ({ C.Sun, C.Amber, C.Mint })[i], BorderSizePixel = 0, ZIndex = 3 })
-    end
 
-    local tabbar = inst("Frame", main, { Size = UDim2.fromOffset(600, 38), Position = UDim2.fromOffset(20, 104),
-        BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 2 })
-    corner(tabbar, 19); stroke(tabbar, C.Edge, 1, 0)
-    local tabs = { "GENERAL", "VISUAL", "SYSTEM" }
-    for i, tn in ipairs(tabs) do
-        local tp = inst("TextButton", tabbar, { Size = UDim2.fromOffset(126, 30), Position = UDim2.fromOffset(5 + (i - 1) * 132, 4),
-            BackgroundColor3 = i == 1 and C.Sun or C.Card, BackgroundTransparency = i == 1 and 0 or 1,
-            BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
-        corner(tp, 15)
-        if i == 1 then grad(tp, C.Sun, C.Rose, 0); stroke(tp, C.Ink, 1, 0.15) end
-        local tt = label(tp, tn, 11, i == 1 and C.Paper or C.Ink, true, Enum.TextXAlignment.Center)
-        tt.Size = UDim2.new(1, 0, 1, 0); tt.ZIndex = 4
+    local tabNames = opts.Tabs or { "GENERAL", "VISUAL", "SYSTEM" }
+    local tabbar = nil
+    local TAB_W, TAB_GAP, TAB_PAD, TAB_MAX = 126, 6, 5, 600
+    local function buildTabBar()
+        if tabbar then tabbar:Destroy() end
+        local n = #tabNames
+        local contentW = TAB_PAD * 2 + n * TAB_W + math.max(0, n - 1) * TAB_GAP
+        local scroll = contentW > TAB_MAX
+        local barW = math.min(contentW, TAB_MAX)
+        local props = {
+            Name = "TabBar", Size = UDim2.fromOffset(barW, 38),
+            Position = scroll and UDim2.fromOffset(20, 104) or UDim2.new(0.5, -barW / 2, 0, 104),
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 2,
+        }
+        if scroll then
+            props.ScrollingDirection = Enum.ScrollingDirection.X
+            props.ScrollBarThickness = 0
+            props.CanvasSize = UDim2.new(0, contentW, 0, 38)
+            props.HorizontalScrollBarInset = Enum.ScrollBarInset.None
+            props.VerticalScrollBarInset = Enum.ScrollBarInset.None
+            tabbar = inst("ScrollingFrame", main, props)
+        else
+            tabbar = inst("Frame", main, props)
+        end
+        corner(tabbar, 19); stroke(tabbar, C.Edge, 1, 0)
+        for i, tn in ipairs(tabNames) do
+            local tp = inst("TextButton", tabbar, { Size = UDim2.fromOffset(TAB_W, 30),
+                Position = UDim2.fromOffset(TAB_PAD + (i - 1) * (TAB_W + TAB_GAP), 4),
+                BackgroundColor3 = i == 1 and C.Sun or C.Card, BackgroundTransparency = i == 1 and 0 or 1,
+                BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
+            corner(tp, 15)
+            if i == 1 then grad(tp, C.Sun, C.Rose, 0); stroke(tp, C.Ink, 1, 0.15) end
+            local tt = label(tp, tn, 11, i == 1 and C.Paper or C.Ink, true, Enum.TextXAlignment.Center)
+            tt.Size = UDim2.new(1, 0, 1, 0); tt.ZIndex = 4
+        end
     end
+    buildTabBar()
+    self.GetTabBar = function() return tabbar end
 
     local left = inst("Frame", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310), Position = UDim2.fromOffset(20, 152),
         BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 2 })
@@ -285,6 +306,13 @@ function Solaris.CreateWindow(opts)
     inst("UIPadding", body, { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) })
 
     function self:AddTab(name, icon)
+        local key = tostring(name or "TAB"):upper()
+        local found = false
+        for _, tn in ipairs(tabNames) do if tn == key then found = true break end end
+        if not found then
+            tabNames[#tabNames + 1] = key
+            buildTabBar()
+        end
         local tab = { _win = self, _name = name }
         function tab:AddToggle(o) return self._win:_row("Toggle", o) end
         function tab:AddButton(o) return self._win:_row("Button", o) end
@@ -329,7 +357,7 @@ function Solaris.CreateWindow(opts)
                 TextSize = 12, Font = FONT_D, TextColor3 = C.Paper, AutoButtonColor = false, ZIndex = 3 })
             corner(b, 15); grad(b, C.Sun, C.Rose, 0); stroke(b, C.Ink, 1, 0.2)
         elseif kind == "Slider" then
-            local track = inst("Frame", card, { Size = UDim2.fromOffset(180, 8), Position = UDim2.fromOffset(15, 30),
+            local track = inst("Frame", card, { Size = UDim2.new(1, -30, 0, 8), Position = UDim2.fromOffset(15, 30),
                 BackgroundColor3 = C.Edge, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 3 })
             corner(track, 4)
             local pct = ((o.Default or 0) - (o.Min or 0)) / math.max(1, (o.Max or 100) - (o.Min or 0))
