@@ -54,7 +54,8 @@ local Win = Solaris.CreateWindow({
     GaugeTitle = "SYSTEM STATUS", -- 仪表盘标题
     GaugeValue = "65", -- 仪表盘中心数值
     GaugeLabel = "WALK SPEED", -- 仪表盘数值下方标注
-    GaugeRPM = "78", -- 右上角机械圆章数字
+    ShowRPM = true, -- 显示右上角 RPM 机械圆章徽章 不填默认显示
+    RPM = "78", -- RPM 机械圆章数字
     GaugeFooter = "1978 EDITION · ANALOG", -- 仪表盘底部小字
     GaugeStats = { -- 仪表盘下方两条统计 { 名称, 比例(0~1), 颜色 }
         { "FPS", 0.86, Color3.fromRGB(255, 107, 53) },
