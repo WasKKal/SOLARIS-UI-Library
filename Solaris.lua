@@ -134,7 +134,18 @@ local DEFAULT_ICONS = {
 
 function Solaris.CreateWindow(opts)
     opts = opts or {}
-    local self = setmetatable({ _tabs = {}, _rows = 0 }, Solaris)
+    local self = setmetatable({ _tabs = {}, _rows = 0, _rowsList = {}, _config = {} }, Solaris)
+    local BASE_C = C
+    local C = setmetatable({}, { __index = BASE_C })
+    if type(opts.Theme) == "table" then for k, v in pairs(opts.Theme) do C[k] = v end end
+    local FONT = (type(opts.Fonts) == "table" and opts.Fonts.Regular) or FONT
+    local FONT_B = (type(opts.Fonts) == "table" and opts.Fonts.Bold) or FONT_B
+    local FONT_D = (type(opts.Fonts) == "table" and opts.Fonts.Display) or FONT_D
+    local _label = label
+    local label = function(p, txt, size, col, bold, xal, font)
+        return _label(p, txt, size, col, bold, xal, font or (bold and FONT_B or FONT))
+    end
+
     local gui = inst("ScreenGui", nil, { Name = "SolarisUI", ResetOnSpawn = false,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10 })
     local holder = resolveHolder()
@@ -149,30 +160,39 @@ function Solaris.CreateWindow(opts)
     corner(haloB, 170); grad(haloB, C.Amber, C.Rose, 135)
 
     local W, H = 640, 490
+    local radius = opts.Radius or 22
+    local baseScale = (type(opts.Proportion) == "number" and opts.Proportion > 0) and opts.Proportion / 100 or 1
+    local offX, offY = 0, 0
+    if typeof(opts.Position) == "Vector2" then offX, offY = opts.Position.X, opts.Position.Y end
     local main = inst("Frame", gui, { Name = "Main", Size = UDim2.fromOffset(W, H),
-        Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2), BackgroundColor3 = C.Paper,
-        BorderSizePixel = 0, ZIndex = 1 })
-    corner(main, 22); stroke(main, C.Edge, 2, 0)
+        Position = UDim2.new(0.5, offX - W * baseScale / 2, 0.5, offY - H * baseScale / 2),
+        BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 1 })
+    corner(main, radius); stroke(main, C.Edge, 2, 0)
     self.main = main
+    local mainScale = inst("UIScale", main, { Scale = baseScale })
+    self.Scale = mainScale
 
     local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 92),
         BackgroundColor3 = C.Sun, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
-    corner(banner, 22); grad(banner, C.Sun, C.Rose, 0)
-    local stripeHolder = inst("Frame", banner, { Size = UDim2.fromOffset(260, 92), Position = UDim2.new(1, -270, 0, 0),
+    corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
+    if opts.Draggable ~= false then banner.Active = true end
+    local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(260, 92), Position = UDim2.new(1, -270, 0, 0),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
     for i = 1, 7 do
         inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 300), Position = UDim2.fromOffset(i * 34 - 20, -130),
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
-    local bt = label(banner, "SOLARIS", 34, C.Ink, true, nil, FONT_D); bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
-    local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false); bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
-    local badge = inst("Frame", banner, { Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(552, 6),
+    local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
+    bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
+    local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
+    bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
+    local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 0),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
-    corner(badge, 30); stroke(badge, C.Ink, 2, 0)
-    local b78 = label(badge, "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-    b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 9); b78.ZIndex = 4
-    local brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
-    brpm.Size = UDim2.new(1, 0, 0.34, 0); brpm.Position = UDim2.new(0, 0, 0.62, 0); brpm.ZIndex = 4
+    corner(badge, 36); stroke(badge, C.Ink, 2, 0)
+    local b78 = label(badge, opts.GaugeRPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+    b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 10); b78.ZIndex = 4
+    local brpm = label(badge, "RPM", 10, C.Rose, true, Enum.TextXAlignment.Center)
+    brpm.Size = UDim2.new(1, 0, 0.30, 0); brpm.Position = UDim2.new(0, 0, 0.56, 0); brpm.ZIndex = 4
 
     inst("Frame", banner, { Size = UDim2.fromOffset(1, 64), Position = UDim2.fromOffset(494, 7),
         BackgroundColor3 = C.Ink, BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 3 })
@@ -183,32 +203,35 @@ function Solaris.CreateWindow(opts)
         corner(b, 1)
         return b
     end
-    local function ctrlButton(y, bg, fg, name)
+    local function ctrlButton(y, bg, fg, name, enabled)
         local sh = inst("Frame", banner, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(509, y + 1),
-            BackgroundColor3 = C.Ink, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3 })
+            BackgroundColor3 = C.Ink, BackgroundTransparency = 0.72, BorderSizePixel = 0,
+            Visible = enabled ~= false, ZIndex = 3 })
         corner(sh, 11)
         local b = inst("TextButton", banner, { Name = name, Size = UDim2.fromOffset(22, 22),
             Position = UDim2.fromOffset(508, y), BackgroundColor3 = bg, BorderSizePixel = 0,
-            Text = "", AutoButtonColor = false, ZIndex = 4 })
+            Text = "", AutoButtonColor = false, Visible = enabled ~= false, ZIndex = 4 })
         corner(b, 11); stroke(b, C.Ink, 1.2, 0)
-        return b
+        return b, sh
     end
-    local closeBtn = ctrlButton(3, C.Ink, C.Paper, "Close")
+    local closeBtn, closeSh = ctrlButton(3, C.Ink, C.Paper, "Close", opts.CloseEnabled)
     local closeX = label(closeBtn, "×", 15, C.Paper, true, Enum.TextXAlignment.Center, FONT_B)
     closeX.Size = UDim2.new(1, 0, 1, 0); closeX.Position = UDim2.fromOffset(0, -1); closeX.ZIndex = 5
-    local hideBtn = ctrlButton(29, C.Paper, C.Ink, "Hide")
+    local hideBtn, hideSh = ctrlButton(29, C.Paper, C.Ink, "Hide", opts.HideEnabled)
     ctrlBar(hideBtn, 10, 0, C.Ink, 5)
-    local scaleBtn = ctrlButton(55, C.Paper, C.Ink, "Scale")
-    local scaleTx = label(scaleBtn, "100", 8, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+    local scaleBtn, scaleSh = ctrlButton(55, C.Paper, C.Ink, "Scale", opts.ScaleEnabled)
+    local scaleTx = label(scaleBtn, tostring(math.floor(baseScale * 100 + 0.5)), 8, C.Ink, true,
+        Enum.TextXAlignment.Center, FONT_D)
     scaleTx.Size = UDim2.new(1, 0, 1, 0); scaleTx.Position = UDim2.fromOffset(0, -0.5); scaleTx.ZIndex = 5
 
-    local scaleSteps = { 1, 0.85, 0.7 }
+    local scaleSteps = { baseScale, baseScale * 0.85, baseScale * 0.7 }
     local scaleIdx = 1
-    local mainScale = inst("UIScale", main, { Scale = 1 })
-    self.Scale = mainScale
     local function applyScale(s)
+        local cx = main.Position.X.Offset + W * mainScale.Scale / 2
+        local cy = main.Position.Y.Offset + H * mainScale.Scale / 2
         mainScale.Scale = s
-        main.Position = UDim2.new(0.5, -W * s / 2, 0.5, -H * s / 2)
+        main.Position = UDim2.new(0.5, cx - W * s / 2, 0.5, cy - H * s / 2)
+        scaleTx.Text = tostring(math.floor(s * 100 + 0.5))
     end
     local restore = inst("TextButton", gui, { Name = "Restore", Size = UDim2.fromOffset(38, 38),
         Position = UDim2.new(1, -56, 0, 20), BackgroundColor3 = C.Sun, BorderSizePixel = 0,
@@ -217,22 +240,74 @@ function Solaris.CreateWindow(opts)
     local rDot = inst("Frame", restore, { Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 31 })
     corner(rDot, 5)
-    closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
-    hideBtn.MouseButton1Click:Connect(function() main.Visible = false; restore.Visible = true end)
-    restore.MouseButton1Click:Connect(function() main.Visible = true; restore.Visible = false end)
+
+    function self:Close()
+        if type(opts.OnClose) == "function" then opts.OnClose(self) else gui:Destroy() end
+    end
+    function self:Minimize()
+        if type(opts.OnHide) == "function" then opts.OnHide(self) else main.Visible = false; restore.Visible = true end
+    end
+    function self:Restore()
+        if type(opts.OnShow) == "function" then opts.OnShow(self) else main.Visible = true; restore.Visible = false end
+    end
+    function self:SetScale(s)
+        scaleIdx = 0
+        for i, v in ipairs(scaleSteps) do if math.abs(v - s) < 0.001 then scaleIdx = i break end end
+        applyScale(s)
+        if type(opts.OnScale) == "function" then opts.OnScale(s) end
+    end
+    function self:GetConfig() return self._config end
+    function self:SetConfig(t)
+        if type(t) ~= "table" then return end
+        for _, row in ipairs(self._rowsList) do
+            if row._configKey and t[row._configKey] ~= nil then row:SetValue(t[row._configKey]) end
+        end
+    end
+    function self:SetTitle(s) bt.Text = tostring(s) end
+    function self:SetInfo(s) bi.Text = tostring(s) end
+
+    closeBtn.MouseButton1Click:Connect(function() self:Close() end)
+    hideBtn.MouseButton1Click:Connect(function() self:Minimize() end)
+    restore.MouseButton1Click:Connect(function() self:Restore() end)
     scaleBtn.MouseButton1Click:Connect(function()
         scaleIdx = (scaleIdx % #scaleSteps) + 1
-        local s = scaleSteps[scaleIdx]
-        applyScale(s)
-        scaleTx.Text = tostring(math.floor(s * 100 + 0.5))
+        applyScale(scaleSteps[scaleIdx])
+        if type(opts.OnScale) == "function" then opts.OnScale(scaleSteps[scaleIdx]) end
     end)
 
-    local cap = inst("Frame", banner, { Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 80),
+    if opts.Draggable ~= false then
+        local dragging, startOffX, startOffY, startInput = false, 0, 0, nil
+        banner.InputBegan:Connect(function(input)
+            if dragging then return end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                startOffX, startOffY = main.Position.X.Offset, main.Position.Y.Offset
+                startInput = input.Position
+            end
+        end)
+        banner.InputChanged:Connect(function(input)
+            if not dragging or not startInput then return end
+            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+                main.Position = UDim2.new(0.5, startOffX + (input.Position.X - startInput.X),
+                    0.5, startOffY + (input.Position.Y - startInput.Y))
+            end
+        end)
+        banner.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging, startInput = false, nil
+            end
+        end)
+    end
+
+    local cap = inst("Frame", banner, { Name = "Cap", Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 80),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 2 })
 
     local tabNames = opts.Tabs or { "GENERAL", "VISUAL", "SYSTEM" }
     local tabbar = nil
-    local TAB_W, TAB_GAP, TAB_PAD, TAB_MAX = 126, 6, 5, 600
+    local TAB_W = opts.TabWidth or 126
+    local TAB_GAP = opts.TabGap or 6
+    local TAB_PAD = 5
+    local TAB_MAX = opts.TabMaxWidth or 600
     local function buildTabBar()
         if tabbar then tabbar:Destroy() end
         local n = #tabNames
@@ -240,9 +315,8 @@ function Solaris.CreateWindow(opts)
         local scroll = contentW > TAB_MAX
         local barW = math.min(contentW, TAB_MAX)
         local props = {
-            Name = "TabBar", Size = UDim2.fromOffset(barW, 38),
-            Position = scroll and UDim2.fromOffset(20, 104) or UDim2.new(0.5, -barW / 2, 0, 104),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 2,
+            Name = "TabBar", Size = UDim2.fromOffset(barW, 38), Position = UDim2.fromOffset(20, 104),
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = opts.ShowTabBar ~= false, ZIndex = 2,
         }
         if scroll then
             props.ScrollingDirection = Enum.ScrollingDirection.X
@@ -270,9 +344,10 @@ function Solaris.CreateWindow(opts)
     self.GetTabBar = function() return tabbar end
 
     local left = inst("Frame", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310), Position = UDim2.fromOffset(20, 152),
-        BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 2 })
+        BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = opts.ShowGauge ~= false, ZIndex = 2 })
     corner(left, 16); stroke(left, C.Edge, 2, 0)
-    local lh = label(left, "SYSTEM STATUS", 11, C.Ink, true); lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(160, 18); lh.ZIndex = 3
+    local lh = label(left, opts.GaugeTitle or "SYSTEM STATUS", 11, C.Ink, true)
+    lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(160, 18); lh.ZIndex = 3
     inst("Frame", left, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
         BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
     local ring = inst("Frame", left, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
@@ -281,23 +356,34 @@ function Solaris.CreateWindow(opts)
     local ringIn = inst("Frame", ring, { Size = UDim2.fromOffset(116, 116), Position = UDim2.fromOffset(12, 12),
         BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 4 })
     corner(ringIn, 58)
-    local gv = label(ringIn, "65", 44, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+    local gv = label(ringIn, tostring(opts.GaugeValue or "65"), 44, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
     gv.Size = UDim2.new(1, 0, 0.66, 0); gv.Position = UDim2.new(0, 0, 0, 6); gv.ZIndex = 5
-    local gl = label(ringIn, "WALK SPEED", 9, C.Rose, true, Enum.TextXAlignment.Center)
+    local gl = label(ringIn, opts.GaugeLabel or "WALK SPEED", 9, C.Rose, true, Enum.TextXAlignment.Center)
     gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.66, 0); gl.ZIndex = 5
     local statNames = { "FPS", "PING" }
     local statCols = { C.Sun, C.Mint }
     local statPct = { 0.86, 0.42 }
+    if type(opts.GaugeStats) == "table" then
+        for i = 1, 2 do
+            if opts.GaugeStats[i] then
+                statNames[i] = opts.GaugeStats[i][1] or statNames[i]
+                statPct[i] = opts.GaugeStats[i][2] or statPct[i]
+                statCols[i] = opts.GaugeStats[i][3] or statCols[i]
+            end
+        end
+    end
     for i = 1, 2 do
         local y = 206 + (i - 1) * 38
         local sl = label(left, statNames[i], 10, C.Ink, true); sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 3
         local st = inst("Frame", left, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
             BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 3 })
         corner(st, 3)
-        local sf = inst("Frame", st, { Size = UDim2.fromScale(statPct[i], 1), BackgroundColor3 = statCols[i], BorderSizePixel = 0, ZIndex = 4 })
+        local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, statPct[i])), 1),
+            BackgroundColor3 = statCols[i], BorderSizePixel = 0, ZIndex = 4 })
         corner(sf, 3)
     end
-    local lf = label(left, "1978 EDITION · ANALOG", 9, C.Muted, false); lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 3
+    local lf = label(left, opts.GaugeFooter or "1978 EDITION · ANALOG", 9, C.Muted, false)
+    lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 3
 
     local body = inst("ScrollingFrame", main, { Name = "Body", Size = UDim2.fromOffset(388, 310), Position = UDim2.fromOffset(232, 152),
         BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 420), ScrollBarThickness = 0, ZIndex = 2 })
@@ -324,88 +410,212 @@ function Solaris.CreateWindow(opts)
         return tab
     end
 
+    local function sameCol(a, b)
+        return a and b and math.abs(a.R - b.R) < 0.01 and math.abs(a.G - b.G) < 0.01 and math.abs(a.B - b.B) < 0.01
+    end
+
     function self:_row(kind, o)
         o = o or {}
         self._rows = self._rows + 1
-        local rowh = kind == "Paragraph" and 56 or 44
+        local rowh = o.RowHeight or (kind == "Paragraph" and 56 or 44)
+        local accentFrom = o.Accent or C.Sun
+        local accentTo = o.AccentTo or C.Rose
+        local accentW = o.AccentWidth or 5
         local card = inst("Frame", self.body, { Size = UDim2.new(1, -4, 0, rowh),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = self._rows, ZIndex = 2 })
-        corner(card, 10); stroke(card, C.Edge, 1, 0)
-        local accent = inst("Frame", card, { Size = UDim2.fromOffset(5, rowh + 10), Position = UDim2.fromOffset(0, -5),
-            BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 3 })
-        corner(accent, 2); grad(accent, C.Sun, C.Rose, 90)
-        local obj = { Value = o.Default, _kind = kind }
-        local tx = label(card, o.Title or kind, 14, C.Ink, true); tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(210, 20); tx.ZIndex = 3
-        local sub = label(card, o.Desc or "Solaris module", 10, C.Muted, false); sub.Position = UDim2.fromOffset(15, 26); sub.Size = UDim2.fromOffset(210, 16); sub.ZIndex = 3
+            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, ClipsDescendants = true,
+            Visible = o.Visible ~= false, LayoutOrder = self._rows, ZIndex = 2 })
+        corner(card, o.Radius or 10); stroke(card, o.BorderColor or C.Edge, 1, 0)
+        local accent = inst("Frame", card, { Size = UDim2.fromOffset(accentW, rowh + 10), Position = UDim2.fromOffset(0, -5),
+            BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
+        corner(accent, 2); grad(accent, accentFrom, accentTo, 90)
+        local obj = { Value = o.Default, _kind = kind, _cb = o.Callback, _configKey = o.ConfigKey }
+        local tx = label(card, o.Title or kind, 14, C.Ink, true)
+        tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(210, 20); tx.ZIndex = 3
+        local sub = label(card, o.Info or o.Desc or "Solaris module", 10, C.Muted, false)
+        sub.Position = UDim2.fromOffset(15, 26); sub.Size = UDim2.fromOffset(210, 16); sub.ZIndex = 3
         if kind == "Slider" then sub.Visible = false end
+        local function emit(v)
+            obj.Value = v
+            if obj._configKey then self._config[obj._configKey] = v end
+            if type(obj._cb) == "function" then obj._cb(v) end
+        end
+        if obj._configKey then self._config[obj._configKey] = obj.Value end
+        function obj:SetTitle(s) tx.Text = tostring(s) end
+        function obj:SetInfo(s) sub.Text = tostring(s) end
+        function obj:SetCallback(fn) self._cb = fn end
+        function obj:SetVisible(b) card.Visible = b and true or false end
+        function obj:SetDisabled(b)
+            for _, c in ipairs(card:GetChildren()) do
+                if c:IsA("GuiButton") then c.Active = not b end
+            end
+        end
+        function obj:Get() return self.Value end
+        obj.Set = function(self, v) self:SetValue(v) end
+        table.insert(self._rowsList, obj)
 
         if kind == "Toggle" then
             local on = o.Default and true or false
             local track = inst("TextButton", card, { Size = UDim2.fromOffset(54, 26), Position = UDim2.new(1, -68, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = on and C.Sun or C.Edge,
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = on and accentFrom or C.Edge,
                 BackgroundTransparency = on and 0 or 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(track, 13)
-            if on then grad(track, C.Sun, C.Rose, 0) end
-            local knob = inst("Frame", track, { Size = UDim2.fromOffset(20, 20), Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0),
+            local tg = grad(track, accentFrom, accentTo, 0)
+            tg.Enabled = on
+            local knob = inst("Frame", track, { Size = UDim2.fromOffset(20, 20),
+                Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0),
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 4 })
             corner(knob, 10)
-            function obj:SetValue(v) on = v and true or false; obj.Value = on; track.BackgroundColor3 = on and C.Sun or C.Edge end
-            obj.Get = function() return on end
+            function obj:SetValue(v)
+                on = v and true or false
+                self.Value = on
+                track.BackgroundColor3 = on and accentFrom or C.Edge
+                track.BackgroundTransparency = on and 0 or 0.45
+                tg.Enabled = on
+                knob.Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0)
+                if self._configKey then self._win._config[self._configKey] = on end
+            end
+            obj._win = self
+            track.MouseButton1Click:Connect(function()
+                obj:SetValue(not on)
+                emit(on)
+            end)
         elseif kind == "Button" then
-            local b = inst("TextButton", card, { Size = UDim2.fromOffset(120, 30), Position = UDim2.new(1, -134, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Sun, BorderSizePixel = 0, Text = "LAUNCH",
-                TextSize = 12, Font = FONT_D, TextColor3 = C.Paper, AutoButtonColor = false, ZIndex = 3 })
-            corner(b, 15); grad(b, C.Sun, C.Rose, 0); stroke(b, C.Ink, 1, 0.2)
+            local b = inst("TextButton", card, { Size = UDim2.fromOffset(o.ButtonWidth or 120, 30),
+                Position = UDim2.new(1, -(o.ButtonWidth or 120) - 14, 0.5, 0),
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = accentFrom, BorderSizePixel = 0,
+                Text = o.ButtonText or "LAUNCH", TextSize = 12, Font = FONT_D, TextColor3 = C.Paper,
+                AutoButtonColor = false, ZIndex = 3 })
+            corner(b, 15); grad(b, accentFrom, accentTo, 0); stroke(b, C.Ink, 1, 0.2)
+            function obj:SetText(s) b.Text = tostring(s) end
+            function obj:SetValue(v) b.Text = tostring(v); self.Value = v end
+            b.MouseButton1Click:Connect(function() emit(obj.Value) end)
         elseif kind == "Slider" then
+            local minV, maxV, stepV = o.Min or 0, o.Max or 100, o.Step or 0
+            local curV = o.Default or minV
             local track = inst("Frame", card, { Size = UDim2.new(1, -30, 0, 8), Position = UDim2.fromOffset(15, 30),
                 BackgroundColor3 = C.Edge, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 3 })
             corner(track, 4)
-            local pct = ((o.Default or 0) - (o.Min or 0)) / math.max(1, (o.Max or 100) - (o.Min or 0))
-            local fill = inst("Frame", track, { Size = UDim2.fromScale(math.max(0.05, pct), 1),
-                BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 4 })
-            corner(fill, 4); grad(fill, C.Sun, C.Rose, 0)
-            inst("TextLabel", card, { Size = UDim2.fromOffset(60, 20), Position = UDim2.new(1, -70, 0, 4),
-                BackgroundTransparency = 1, Text = tostring(o.Default or 0), TextSize = 14, Font = FONT_D,
-                TextColor3 = C.Rose, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
+            local fill = inst("Frame", track, { Size = UDim2.fromScale(0.05, 1),
+                BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 4 })
+            corner(fill, 4); grad(fill, accentFrom, accentTo, 0)
+            local valTx = inst("TextLabel", card, { Size = UDim2.fromOffset(60, 20), Position = UDim2.new(1, -70, 0, 4),
+                BackgroundTransparency = 1, Text = tostring(curV), TextSize = 14, Font = FONT_D,
+                TextColor3 = accentTo, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
+            local function refresh()
+                local pct = (curV - minV) / math.max(0.0001, maxV - minV)
+                fill.Size = UDim2.fromScale(math.max(0, math.min(1, pct)), 1)
+                valTx.Text = tostring(math.floor(curV * 100 + 0.5) / 100)
+            end
+            refresh()
+            function obj:SetMinMax(mn, mx) minV, maxV = mn, mx; self:SetValue(curV) end
+            function obj:SetValue(v)
+                curV = math.max(minV, math.min(maxV, tonumber(v) or minV))
+                self.Value = curV
+                refresh()
+                if self._configKey then self._win._config[self._configKey] = curV end
+            end
+            obj._win = self
+            local hit = inst("TextButton", card, { Size = UDim2.new(1, -30, 0, 22), Position = UDim2.fromOffset(15, 23),
+                BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 5 })
+            local function pick(input)
+                local ax = track.AbsolutePosition.X
+                local aw = math.max(1, track.AbsoluteSize.X)
+                local p = math.max(0, math.min(1, (input.Position.X - ax) / aw))
+                local v = minV + p * (maxV - minV)
+                if stepV > 0 then v = minV + math.floor((v - minV) / stepV + 0.5) * stepV end
+                obj:SetValue(v)
+                emit(curV)
+            end
+            hit.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    pick(input)
+                end
+            end)
         elseif kind == "Dropdown" then
+            local options = o.Options or { "Default" }
+            local curV = o.Default or options[1] or "Select"
             local cap = inst("TextButton", card, { Size = UDim2.fromOffset(148, 28), Position = UDim2.new(1, -160, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Paper, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Paper, BorderSizePixel = 0,
+                Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(cap, 14); stroke(cap, C.Edge, 1, 0)
-            local cur = label(cap, o.Default or (o.Options and o.Options[1]) or "Select", 12, C.Ink, true, Enum.TextXAlignment.Center)
+            local cur = label(cap, curV, 12, C.Ink, true, Enum.TextXAlignment.Center)
             cur.Size = UDim2.new(1, -20, 1, 0); cur.ZIndex = 4
             local arrow = inst("ImageLabel", cap, { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -20, 0.5, -7),
-                BackgroundTransparency = 1, ZIndex = 4 }); applyIcon(arrow, "chevron-down", C.Rose)
-            function obj:Set(v) cur.Text = tostring(v); obj.Value = v end
+                BackgroundTransparency = 1, ZIndex = 4 }); applyIcon(arrow, "chevron-down", accentTo)
+            function obj:SetOptions(t)
+                options = t or {}
+                self:SetValue(options[1])
+            end
+            function obj:SetValue(v)
+                curV = v
+                self.Value = v
+                cur.Text = tostring(v)
+                if self._configKey then self._win._config[self._configKey] = v end
+            end
+            obj._win = self
+            cap.MouseButton1Click:Connect(function()
+                local idx = 1
+                for i, v in ipairs(options) do if v == curV then idx = i break end end
+                idx = (idx % math.max(1, #options)) + 1
+                obj:SetValue(options[idx])
+                emit(curV)
+            end)
         elseif kind == "Paragraph" then
             sub.Text = o.Text or ""
-            sub.Size = UDim2.new(1, -32, 0, 28); sub.Position = UDim2.fromOffset(15, 26); sub.TextWrapped = true
+            sub.Size = UDim2.new(1, -32, 0, rowh - 28); sub.Position = UDim2.fromOffset(15, 26); sub.TextWrapped = true
+            function obj:SetValue(v) self.Value = v; sub.Text = tostring(v) end
         elseif kind == "ColorPicker" then
+            local curV = o.Default or accentFrom
             local sw = inst("TextButton", card, { Size = UDim2.fromOffset(46, 26), Position = UDim2.new(1, -60, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = o.Default or C.Sun,
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = curV,
                 BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(sw, 10); stroke(sw, C.Ink, 1.5, 0)
+            function obj:SetValue(v)
+                curV = v
+                self.Value = v
+                sw.BackgroundColor3 = v
+                if self._configKey then self._win._config[self._configKey] = v end
+            end
+            obj._win = self
+            sw.MouseButton1Click:Connect(function()
+                local swatches = { C.Sun, C.Amber, C.Rose, C.Mint, C.Ink }
+                local idx = 1
+                for i, c in ipairs(swatches) do if sameCol(c, curV) then idx = i break end end
+                idx = (idx % #swatches) + 1
+                obj:SetValue(swatches[idx])
+                emit(curV)
+            end)
         end
+        if o.Disabled then obj:SetDisabled(true) end
         return obj
     end
 
     local foot = inst("Frame", main, { Size = UDim2.fromOffset(600, 16), Position = UDim2.fromOffset(20, 468),
-        BackgroundTransparency = 1, ZIndex = 2 })
+        BackgroundTransparency = 1, Visible = opts.ShowFooter ~= false, ZIndex = 2 })
     inst("Frame", foot, { Size = UDim2.fromOffset(600, 1), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 2 })
-    local ft = label(foot, opts.Title or "SOLARIS", 9, C.Muted, true); ft.Position = UDim2.fromOffset(0, 3); ft.Size = UDim2.fromOffset(300, 12); ft.ZIndex = 3
+    local ft = label(foot, opts.Title or "SOLARIS", 9, C.Muted, true)
+    ft.Position = UDim2.fromOffset(0, 3); ft.Size = UDim2.fromOffset(300, 12); ft.ZIndex = 3
     local dot = inst("Frame", foot, { Size = UDim2.fromOffset(7, 7), Position = UDim2.new(1, -10, 0, 5),
         BackgroundColor3 = C.Mint, BorderSizePixel = 0, ZIndex = 3 }); corner(dot, 4)
 
     function self:ShowNotify(o)
         o = o or {}
-        local toast = inst("Frame", gui, { Size = UDim2.fromOffset(250, 62), Position = UDim2.new(1, -276, 1, -84),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 20 })
-        corner(toast, 14); stroke(toast, C.Sun, 2, 0)
-        local accent = inst("Frame", toast, { Size = UDim2.fromOffset(5, 74), Position = UDim2.fromOffset(0, -6),
-            BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 21 }); corner(accent, 2); grad(accent, C.Sun, C.Rose, 90)
+        local nw = o.Width or 250
+        local from = o.Accent or C.Sun
+        local to = o.AccentTo or C.Rose
+        local toast = inst("Frame", gui, { Size = UDim2.fromOffset(nw, 62),
+            Position = o.Position or UDim2.new(1, -nw - 26, 1, -84),
+            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 20 })
+        corner(toast, o.Radius or 14); stroke(toast, from, 2, 0)
+        local accent = inst("Frame", toast, { Size = UDim2.fromOffset(o.AccentWidth or 5, 74), Position = UDim2.fromOffset(0, -6),
+            BackgroundColor3 = from, BorderSizePixel = 0, ZIndex = 21 }); corner(accent, 2); grad(accent, from, to, 90)
         local ni = inst("ImageLabel", toast, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(14, 9),
-            BackgroundTransparency = 1, ZIndex = 22 }); applyIcon(ni, "bell", C.Rose)
-        local t = label(toast, o.Title or "Solaris", 14, C.Ink, true, nil, FONT_D); t.Position = UDim2.fromOffset(42, 8); t.Size = UDim2.fromOffset(196, 24); t.ZIndex = 21
-        local s = label(toast, o.Info or "", 11, C.Muted); s.Position = UDim2.fromOffset(16, 34); s.Size = UDim2.fromOffset(220, 20); s.ZIndex = 21
+            BackgroundTransparency = 1, ZIndex = 22 }); applyIcon(ni, o.Icon or "bell", to)
+        local t = label(toast, o.Title or "Solaris", 14, C.Ink, true, nil, FONT_D)
+        t.Position = UDim2.fromOffset(42, 8); t.Size = UDim2.fromOffset(nw - 54, 24); t.ZIndex = 21
+        local s = label(toast, o.Info or "", 11, C.Muted)
+        s.Position = UDim2.fromOffset(16, 34); s.Size = UDim2.fromOffset(nw - 30, 20); s.ZIndex = 21
+        return toast
     end
 
     return self
