@@ -32,35 +32,13 @@ if not Solaris then
     return
 end
 
--- 创建窗口
+-- 创建窗口 仅保留基础标题与 RPM 徽章配置
 local Win = Solaris.CreateWindow({
     Title = "SOLARIS", -- 底栏标识
     WindowTitle = "SOLARIS", -- 标题栏大标题
     Info = "RETRO SUNSET · 日落复古仪表盘", -- 标题栏副标题
-    Proportion = 90, -- 初始窗口比例百分比 100 为 640x490 原始尺寸
-    -- Position = Vector2.new(0, -20), -- 相对屏幕中心的初始偏移 可选
-    -- Radius = 22, -- 窗口圆角 可选
-    Tabs = { "GENERAL", "VISUAL", "SYSTEM" }, -- 初始选项卡 后续可用 AddTab 追加 超过最大宽度自动横向滑动
-    -- TabWidth = 126, -- 单个选项卡宽度 可选
-    -- TabGap = 6, -- 选项卡间距 可选
-    -- TabMaxWidth = 600, -- 选项卡栏最大宽度 超出后变为横向滑动容器
-    -- Draggable = true, -- 按住标题栏拖动窗口 支持鼠标与触摸
-    -- ShowGauge = true, -- 显示左侧仪表盘
-    -- ShowFooter = true, -- 显示底部状态条
-    -- ShowTabBar = true, -- 显示选项卡栏
-    -- CloseEnabled = true, -- 显示关闭键
-    -- HideEnabled = true, -- 显示隐藏键
-    -- ScaleEnabled = true, -- 显示比例切换键
-    GaugeTitle = "SYSTEM STATUS", -- 仪表盘标题
-    GaugeValue = "65", -- 仪表盘中心数值
-    GaugeLabel = "WALK SPEED", -- 仪表盘数值下方标注
     ShowRPM = true, -- 显示右上角 RPM 机械圆章徽章 不填默认显示
     RPM = "78", -- RPM 机械圆章数字
-    GaugeFooter = "1978 EDITION · ANALOG", -- 仪表盘底部小字
-    GaugeStats = { -- 仪表盘下方两条统计 { 名称, 比例(0~1), 颜色 }
-        { "FPS", 0.86, Color3.fromRGB(255, 107, 53) },
-        { "PING", 0.42, Color3.fromRGB(74, 178, 128) },
-    },
     -- Theme = { Sun = Color3.fromRGB(255, 122, 61) }, -- 覆盖任意调色板键 可选
     -- Fonts = { Regular = Enum.Font.Gotham, Bold = Enum.Font.GothamBold, Display = Enum.Font.GothamBlack }, -- 覆盖字体 可选
     OnScale = function(scale) -- 比例切换时追加回调 不覆盖默认切换行为
@@ -68,9 +46,23 @@ local Win = Solaris.CreateWindow({
     end,
 })
 
+-- 选项卡按需添加 无默认选项卡
 local General = Win:AddTab("General")
 local Visual = Win:AddTab("Visual")
 local System = Win:AddTab("System")
+
+-- 左侧仪表盘作为控件按需调用 未调用时右侧控件区左右占满
+local gauge = General:AddGauge({
+    Title = "SYSTEM STATUS", -- 仪表盘标题
+    Value = "65", -- 中心数值
+    Label = "WALK SPEED", -- 数值下方标注
+    Footer = "1978 EDITION · ANALOG", -- 底部小字
+    Stats = { -- 两条统计 { 名称, 比例(0~1), 颜色 }
+        { "FPS", 0.86, Color3.fromRGB(255, 107, 53) },
+        { "PING", 0.42, Color3.fromRGB(74, 178, 128) },
+    },
+})
+-- gauge:SetValue(88) / gauge:SetTitle("...") / gauge:SetLabel("...") / gauge:SetFooter("...") / gauge:SetStats({...})
 
 -- 通用控件参数
 -- Title / Info / Default / Callback / ConfigKey
