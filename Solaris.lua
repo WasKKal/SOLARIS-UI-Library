@@ -172,7 +172,7 @@ function Solaris.CreateWindow(opts)
     local mainScale = inst("UIScale", main, { Scale = baseScale })
     self.Scale = mainScale
 
-    local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 92),
+    local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
         BackgroundColor3 = C.Sun, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
     corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
     if opts.Draggable ~= false then banner.Active = true end
@@ -186,13 +186,15 @@ function Solaris.CreateWindow(opts)
     bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
     bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
-    local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 8),
-        BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
-    corner(badge, 36); stroke(badge, C.Ink, 2, 0)
-    local b78 = label(badge, opts.GaugeRPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-    b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 10); b78.ZIndex = 4
-    local brpm = label(badge, "RPM", 10, C.Rose, true, Enum.TextXAlignment.Center)
-    brpm.Size = UDim2.new(1, 0, 0.30, 0); brpm.Position = UDim2.new(0, 0, 0.56, 0); brpm.ZIndex = 4
+    if opts.ShowRPM ~= false then
+        local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 6.5),
+            BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
+        corner(badge, 36); stroke(badge, C.Ink, 2, 0)
+        local b78 = label(badge, opts.RPM or opts.GaugeRPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+        b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 10); b78.ZIndex = 4
+        local brpm = label(badge, "RPM", 10, C.Rose, true, Enum.TextXAlignment.Center)
+        brpm.Size = UDim2.new(1, 0, 0.30, 0); brpm.Position = UDim2.new(0, 0, 0.56, 0); brpm.ZIndex = 4
+    end
 
     inst("Frame", banner, { Size = UDim2.fromOffset(1, 64), Position = UDim2.fromOffset(494, 7),
         BackgroundColor3 = C.Ink, BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 3 })
@@ -299,7 +301,7 @@ function Solaris.CreateWindow(opts)
         end)
     end
 
-    local cap = inst("Frame", banner, { Name = "Cap", Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 80),
+    local cap = inst("Frame", banner, { Name = "Cap", Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 84),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 2 })
 
     local tabNames = opts.Tabs or { "GENERAL", "VISUAL", "SYSTEM" }
