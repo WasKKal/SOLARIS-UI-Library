@@ -46,7 +46,7 @@ local Win = Solaris.CreateWindow({
     end,
 })
 
--- 选项卡按需添加 无默认选项卡
+-- 选项卡按需添加 无默认选项卡 点击页签会滑动切换并淡入对应控件
 local General = Win:AddTab("General")
 local Visual = Win:AddTab("Visual")
 local System = Win:AddTab("System")
@@ -63,6 +63,8 @@ local gauge = General:AddGauge({
     },
 })
 -- gauge:SetValue(88) / gauge:SetTitle("...") / gauge:SetLabel("...") / gauge:SetFooter("...") / gauge:SetStats({...})
+
+-- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块 / 通知滑入 / 窗口淡入淡出
 
 -- 通用控件参数
 -- Title / Info / Default / Callback / ConfigKey
@@ -98,7 +100,7 @@ local speed = General:AddSlider({
     end,
 })
 
--- 下拉菜单 选项点击循环切换 可用 SetOptions 重设列表
+-- 下拉菜单 点击展开选项列表 选中后收起 可用 SetOptions 重设列表
 local preset = General:AddDropdown({
     Title = "Theme Preset",
     Options = { "Default", "Neon", "Minimal" },
