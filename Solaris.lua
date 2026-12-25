@@ -115,6 +115,7 @@ local function stroke(p, col, t, a)
         ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
 end
 local function grad(p, c1, c2, rot)
+    p.BackgroundColor3 = Color3.new(1, 1, 1)
     return inst("UIGradient", p, { Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, c1), ColorSequenceKeypoint.new(1, c2) }), Rotation = rot or 0 })
 end
@@ -152,13 +153,6 @@ function Solaris.CreateWindow(opts)
     if holder then gui.Parent = holder end
     self.gui = gui
 
-    local haloA = inst("ImageLabel", gui, { Size = UDim2.fromOffset(380, 380), Position = UDim2.fromOffset(-110, -110),
-        BackgroundTransparency = 1, ImageTransparency = 0.82, ZIndex = 0 })
-    corner(haloA, 190); grad(haloA, C.Sun, C.Rose, 45)
-    local haloB = inst("ImageLabel", gui, { Size = UDim2.fromOffset(340, 340), Position = UDim2.new(1, -100, 1, -110),
-        BackgroundTransparency = 1, ImageTransparency = 0.85, ZIndex = 0 })
-    corner(haloB, 170); grad(haloB, C.Amber, C.Rose, 135)
-
     local W, H = 640, 490
     local radius = 22
     local baseScale = 1
@@ -171,12 +165,12 @@ function Solaris.CreateWindow(opts)
     local mainScale = inst("UIScale", main, { Scale = baseScale })
     self.Scale = mainScale
 
-    local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
-        BackgroundColor3 = C.Sun, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
+    local banner = inst("CanvasGroup", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
+        BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 2 })
     corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
     banner.Active = true
     local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(270, 132), Position = UDim2.new(1, -270, 0, -20),
-        BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
+        BackgroundTransparency = 1, ZIndex = 2 })
     for i = 1, 7 do
         inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 520), Position = UDim2.fromOffset(i * 34 - 20, -210),
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
@@ -464,8 +458,8 @@ function Solaris.CreateWindow(opts)
         local accentFrom = o.Accent or C.Sun
         local accentTo = o.AccentTo or C.Rose
         local accentW = o.AccentWidth or 5
-        local card = inst("Frame", self.body, { Size = UDim2.new(1, -4, 0, rowh),
-            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, ClipsDescendants = true,
+        local card = inst("CanvasGroup", self.body, { Size = UDim2.new(1, -4, 0, rowh),
+            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0,
             Visible = o.Visible ~= false, LayoutOrder = self._rows, ZIndex = 2 })
         corner(card, o.Radius or 10); stroke(card, o.BorderColor or C.Edge, 1, 0)
         local accent = inst("Frame", card, { Size = UDim2.fromOffset(accentW, rowh + 10), Position = UDim2.fromOffset(0, -5),
@@ -499,11 +493,12 @@ function Solaris.CreateWindow(opts)
         if kind == "Toggle" then
             local on = o.Default and true or false
             local track = inst("TextButton", card, { Size = UDim2.fromOffset(54, 26), Position = UDim2.new(1, -68, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = on and accentFrom or C.Edge,
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = on and Color3.new(1, 1, 1) or C.Edge,
                 BackgroundTransparency = on and 0 or 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(track, 13)
             local tg = grad(track, accentFrom, accentTo, 0)
             tg.Enabled = on
+            track.BackgroundColor3 = on and Color3.new(1, 1, 1) or C.Edge
             local knob = inst("Frame", track, { Size = UDim2.fromOffset(20, 20),
                 Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0),
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 4 })
@@ -511,7 +506,7 @@ function Solaris.CreateWindow(opts)
             function obj:SetValue(v)
                 on = v and true or false
                 self.Value = on
-                track.BackgroundColor3 = on and accentFrom or C.Edge
+                track.BackgroundColor3 = on and Color3.new(1, 1, 1) or C.Edge
                 track.BackgroundTransparency = on and 0 or 0.45
                 tg.Enabled = on
                 knob.Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0)
@@ -523,12 +518,16 @@ function Solaris.CreateWindow(opts)
                 emit(on)
             end)
         elseif kind == "Button" then
-            local b = inst("TextButton", card, { Size = UDim2.fromOffset(o.ButtonWidth or 120, 30),
-                Position = UDim2.new(1, -(o.ButtonWidth or 120) - 14, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = accentFrom, BorderSizePixel = 0,
+            local bw = o.ButtonWidth or 120
+            local bBg = inst("Frame", card, { Size = UDim2.fromOffset(bw, 30),
+                Position = UDim2.new(1, -bw - 14, 0.5, 0),
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
+            corner(bBg, 15); grad(bBg, accentFrom, accentTo, 0); stroke(bBg, C.Ink, 1, 0.2)
+            local b = inst("TextButton", card, { Size = UDim2.fromOffset(bw, 30),
+                Position = UDim2.new(1, -bw - 14, 0.5, 0),
+                AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0,
                 Text = o.ButtonText or "LAUNCH", TextSize = 12, Font = FONT_D, TextColor3 = C.Paper,
-                AutoButtonColor = false, ZIndex = 3 })
-            corner(b, 15); grad(b, accentFrom, accentTo, 0); stroke(b, C.Ink, 1, 0.2)
+                AutoButtonColor = false, ZIndex = 4 })
             function obj:SetText(s) b.Text = tostring(s) end
             function obj:SetValue(v) b.Text = tostring(v); self.Value = v end
             b.MouseButton1Click:Connect(function() emit(obj.Value) end)
@@ -646,9 +645,9 @@ function Solaris.CreateWindow(opts)
         local nw = o.Width or 250
         local from = o.Accent or C.Sun
         local to = o.AccentTo or C.Rose
-        local toast = inst("Frame", gui, { Size = UDim2.fromOffset(nw, 62),
+        local toast = inst("CanvasGroup", gui, { Size = UDim2.fromOffset(nw, 62),
             Position = o.Position or UDim2.new(1, -nw - 26, 1, -84),
-            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 20 })
+            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, ZIndex = 20 })
         corner(toast, o.Radius or 14); stroke(toast, from, 2, 0)
         local accent = inst("Frame", toast, { Size = UDim2.fromOffset(o.AccentWidth or 5, 74), Position = UDim2.fromOffset(0, -6),
             BackgroundColor3 = from, BorderSizePixel = 0, ZIndex = 21 }); corner(accent, 2); grad(accent, from, to, 90)
