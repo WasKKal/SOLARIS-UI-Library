@@ -176,17 +176,17 @@ function Solaris.CreateWindow(opts)
         BackgroundColor3 = C.Sun, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
     corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
     if opts.Draggable ~= false then banner.Active = true end
-    local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(260, 92), Position = UDim2.new(1, -270, 0, 0),
+    local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(270, 132), Position = UDim2.new(1, -270, 0, -20),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
     for i = 1, 7 do
-        inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 300), Position = UDim2.fromOffset(i * 34 - 20, -130),
+        inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 520), Position = UDim2.fromOffset(i * 34 - 20, -210),
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
     local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
     bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
     bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
-    local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 0),
+    local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 8),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
     corner(badge, 36); stroke(badge, C.Ink, 2, 0)
     local b78 = label(badge, opts.GaugeRPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
