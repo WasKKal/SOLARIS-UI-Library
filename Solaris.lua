@@ -160,10 +160,9 @@ function Solaris.CreateWindow(opts)
     corner(haloB, 170); grad(haloB, C.Amber, C.Rose, 135)
 
     local W, H = 640, 490
-    local radius = opts.Radius or 22
-    local baseScale = (type(opts.Proportion) == "number" and opts.Proportion > 0) and opts.Proportion / 100 or 1
+    local radius = 22
+    local baseScale = 1
     local offX, offY = 0, 0
-    if typeof(opts.Position) == "Vector2" then offX, offY = opts.Position.X, opts.Position.Y end
     local main = inst("Frame", gui, { Name = "Main", Size = UDim2.fromOffset(W, H),
         Position = UDim2.new(0.5, offX - W * baseScale / 2, 0.5, offY - H * baseScale / 2),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 1 })
@@ -175,7 +174,7 @@ function Solaris.CreateWindow(opts)
     local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
         BackgroundColor3 = C.Sun, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2 })
     corner(banner, radius); grad(banner, C.Sun, C.Rose, 0)
-    if opts.Draggable ~= false then banner.Active = true end
+    banner.Active = true
     local stripeHolder = inst("Frame", banner, { Name = "Stripes", Size = UDim2.fromOffset(270, 132), Position = UDim2.new(1, -270, 0, -20),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 })
     for i = 1, 7 do
@@ -190,7 +189,7 @@ function Solaris.CreateWindow(opts)
         local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(546, 6.5),
             BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
         corner(badge, 36); stroke(badge, C.Ink, 2, 0)
-        local b78 = label(badge, opts.RPM or opts.GaugeRPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+        local b78 = label(badge, opts.RPM or "78", 26, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
         b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 10); b78.ZIndex = 4
         local brpm = label(badge, "RPM", 10, C.Rose, true, Enum.TextXAlignment.Center)
         brpm.Size = UDim2.new(1, 0, 0.30, 0); brpm.Position = UDim2.new(0, 0, 0.56, 0); brpm.ZIndex = 4
@@ -205,23 +204,22 @@ function Solaris.CreateWindow(opts)
         corner(b, 1)
         return b
     end
-    local function ctrlButton(y, bg, fg, name, enabled)
+    local function ctrlButton(y, bg, fg, name)
         local sh = inst("Frame", banner, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(509, y + 1),
-            BackgroundColor3 = C.Ink, BackgroundTransparency = 0.72, BorderSizePixel = 0,
-            Visible = enabled ~= false, ZIndex = 3 })
+            BackgroundColor3 = C.Ink, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3 })
         corner(sh, 11)
         local b = inst("TextButton", banner, { Name = name, Size = UDim2.fromOffset(22, 22),
             Position = UDim2.fromOffset(508, y), BackgroundColor3 = bg, BorderSizePixel = 0,
-            Text = "", AutoButtonColor = false, Visible = enabled ~= false, ZIndex = 4 })
+            Text = "", AutoButtonColor = false, ZIndex = 4 })
         corner(b, 11); stroke(b, C.Ink, 1.2, 0)
         return b, sh
     end
-    local closeBtn, closeSh = ctrlButton(3, C.Ink, C.Paper, "Close", opts.CloseEnabled)
+    local closeBtn, closeSh = ctrlButton(3, C.Ink, C.Paper, "Close")
     local closeX = label(closeBtn, "×", 15, C.Paper, true, Enum.TextXAlignment.Center, FONT_B)
     closeX.Size = UDim2.new(1, 0, 1, 0); closeX.Position = UDim2.fromOffset(0, -1); closeX.ZIndex = 5
-    local hideBtn, hideSh = ctrlButton(29, C.Paper, C.Ink, "Hide", opts.HideEnabled)
+    local hideBtn, hideSh = ctrlButton(29, C.Paper, C.Ink, "Hide")
     ctrlBar(hideBtn, 10, 0, C.Ink, 5)
-    local scaleBtn, scaleSh = ctrlButton(55, C.Paper, C.Ink, "Scale", opts.ScaleEnabled)
+    local scaleBtn, scaleSh = ctrlButton(55, C.Paper, C.Ink, "Scale")
     local scaleTx = label(scaleBtn, tostring(math.floor(baseScale * 100 + 0.5)), 8, C.Ink, true,
         Enum.TextXAlignment.Center, FONT_D)
     scaleTx.Size = UDim2.new(1, 0, 1, 0); scaleTx.Position = UDim2.fromOffset(0, -0.5); scaleTx.ZIndex = 5
@@ -277,7 +275,7 @@ function Solaris.CreateWindow(opts)
         if type(opts.OnScale) == "function" then opts.OnScale(scaleSteps[scaleIdx]) end
     end)
 
-    if opts.Draggable ~= false then
+    do
         local dragging, startOffX, startOffY, startInput = false, 0, 0, nil
         banner.InputBegan:Connect(function(input)
             if dragging then return end
@@ -304,21 +302,26 @@ function Solaris.CreateWindow(opts)
     local cap = inst("Frame", banner, { Name = "Cap", Size = UDim2.fromOffset(W, 12), Position = UDim2.fromOffset(0, 84),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 2 })
 
-    local tabNames = opts.Tabs or { "GENERAL", "VISUAL", "SYSTEM" }
+    local tabNames = {}
     local tabbar = nil
-    local TAB_W = opts.TabWidth or 126
-    local TAB_GAP = opts.TabGap or 6
+    local TAB_W = 126
+    local TAB_GAP = 6
     local TAB_PAD = 5
-    local TAB_MAX = opts.TabMaxWidth or 600
+    local TAB_MAX = 600
     local function buildTabBar()
         if tabbar then tabbar:Destroy() end
         local n = #tabNames
+        if n == 0 then
+            tabbar = inst("Frame", main, { Name = "TabBar", Size = UDim2.fromOffset(0, 0),
+                Position = UDim2.fromOffset(20, 104), BackgroundTransparency = 1, Visible = false, ZIndex = 2 })
+            return
+        end
         local contentW = TAB_PAD * 2 + n * TAB_W + math.max(0, n - 1) * TAB_GAP
         local scroll = contentW > TAB_MAX
         local barW = math.min(contentW, TAB_MAX)
         local props = {
             Name = "TabBar", Size = UDim2.fromOffset(barW, 38), Position = UDim2.fromOffset(20, 104),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = opts.ShowTabBar ~= false, ZIndex = 2,
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = true, ZIndex = 2,
         }
         if scroll then
             props.ScrollingDirection = Enum.ScrollingDirection.X
@@ -345,53 +348,90 @@ function Solaris.CreateWindow(opts)
     buildTabBar()
     self.GetTabBar = function() return tabbar end
 
-    local left = inst("Frame", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310), Position = UDim2.fromOffset(20, 152),
-        BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = opts.ShowGauge ~= false, ZIndex = 2 })
-    corner(left, 16); stroke(left, C.Edge, 2, 0)
-    local lh = label(left, opts.GaugeTitle or "SYSTEM STATUS", 11, C.Ink, true)
-    lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(160, 18); lh.ZIndex = 3
-    inst("Frame", left, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
-        BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
-    local ring = inst("Frame", left, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
-        BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 3 })
-    corner(ring, 70); grad(ring, C.Sun, C.Rose, 90)
-    local ringIn = inst("Frame", ring, { Size = UDim2.fromOffset(116, 116), Position = UDim2.fromOffset(12, 12),
-        BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 4 })
-    corner(ringIn, 58)
-    local gv = label(ringIn, tostring(opts.GaugeValue or "65"), 44, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-    gv.Size = UDim2.new(1, 0, 0.66, 0); gv.Position = UDim2.new(0, 0, 0, 6); gv.ZIndex = 5
-    local gl = label(ringIn, opts.GaugeLabel or "WALK SPEED", 9, C.Rose, true, Enum.TextXAlignment.Center)
-    gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.66, 0); gl.ZIndex = 5
-    local statNames = { "FPS", "PING" }
-    local statCols = { C.Sun, C.Mint }
-    local statPct = { 0.86, 0.42 }
-    if type(opts.GaugeStats) == "table" then
-        for i = 1, 2 do
-            if opts.GaugeStats[i] then
-                statNames[i] = opts.GaugeStats[i][1] or statNames[i]
-                statPct[i] = opts.GaugeStats[i][2] or statPct[i]
-                statCols[i] = opts.GaugeStats[i][3] or statCols[i]
-            end
-        end
-    end
-    for i = 1, 2 do
-        local y = 206 + (i - 1) * 38
-        local sl = label(left, statNames[i], 10, C.Ink, true); sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 3
-        local st = inst("Frame", left, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
-            BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 3 })
-        corner(st, 3)
-        local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, statPct[i])), 1),
-            BackgroundColor3 = statCols[i], BorderSizePixel = 0, ZIndex = 4 })
-        corner(sf, 3)
-    end
-    local lf = label(left, opts.GaugeFooter or "1978 EDITION · ANALOG", 9, C.Muted, false)
-    lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 3
-
-    local body = inst("ScrollingFrame", main, { Name = "Body", Size = UDim2.fromOffset(388, 310), Position = UDim2.fromOffset(232, 152),
+    local body = inst("ScrollingFrame", main, { Name = "Body", Size = UDim2.fromOffset(600, 310), Position = UDim2.fromOffset(20, 152),
         BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 420), ScrollBarThickness = 0, ZIndex = 2 })
     self.body = body
     inst("UIListLayout", body, { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
     inst("UIPadding", body, { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) })
+
+    local gauge, gaugeObj, gaugeRefs, gaugeStats = nil, nil, nil, nil
+    local function buildGauge()
+        gauge = inst("Frame", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310), Position = UDim2.fromOffset(20, 152),
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = true, ZIndex = 2 })
+        corner(gauge, 16); stroke(gauge, C.Edge, 2, 0)
+        local lh = label(gauge, "SYSTEM STATUS", 11, C.Ink, true)
+        lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(160, 18); lh.ZIndex = 3
+        inst("Frame", gauge, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
+            BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
+        local ring = inst("Frame", gauge, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
+            BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 3 })
+        corner(ring, 70); grad(ring, C.Sun, C.Rose, 90)
+        local ringIn = inst("Frame", ring, { Size = UDim2.fromOffset(116, 116), Position = UDim2.fromOffset(12, 12),
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 4 })
+        corner(ringIn, 58)
+        local gv = label(ringIn, "65", 44, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+        gv.Size = UDim2.new(1, 0, 0.66, 0); gv.Position = UDim2.new(0, 0, 0, 6); gv.ZIndex = 5
+        local gl = label(ringIn, "WALK SPEED", 9, C.Rose, true, Enum.TextXAlignment.Center)
+        gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.66, 0); gl.ZIndex = 5
+        gaugeRefs = { title = lh, value = gv, label = gl, footer = nil, stats = {} }
+        gaugeStats = { { "FPS", 0.86, C.Sun }, { "PING", 0.42, C.Mint } }
+        for i = 1, 2 do
+            local y = 206 + (i - 1) * 38
+            local sl = label(gauge, gaugeStats[i][1], 10, C.Ink, true)
+            sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 3
+            local st = inst("Frame", gauge, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
+                BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 3 })
+            corner(st, 3)
+            local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, gaugeStats[i][2])), 1),
+                BackgroundColor3 = gaugeStats[i][3], BorderSizePixel = 0, ZIndex = 4 })
+            corner(sf, 3)
+            gaugeRefs.stats[i] = { name = sl, fill = sf }
+        end
+        local lf = label(gauge, "1978 EDITION · ANALOG", 9, C.Muted, false)
+        lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 3
+        gaugeRefs.footer = lf
+        body.Size = UDim2.fromOffset(388, 310)
+        body.Position = UDim2.fromOffset(232, 152)
+    end
+    local function applyStats(t)
+        if type(t) ~= "table" then return end
+        for i = 1, 2 do
+            local d = t[i]
+            if type(d) == "table" then
+                gaugeStats[i][1] = d[1] or gaugeStats[i][1]
+                gaugeStats[i][2] = d[2] or gaugeStats[i][2]
+                gaugeStats[i][3] = d[3] or gaugeStats[i][3]
+            end
+        end
+        for i = 1, 2 do
+            local ref = gaugeRefs.stats[i]
+            ref.name.Text = tostring(gaugeStats[i][1])
+            ref.fill.Size = UDim2.fromScale(math.max(0, math.min(1, gaugeStats[i][2] or 0)), 1)
+            ref.fill.BackgroundColor3 = gaugeStats[i][3]
+        end
+    end
+    gaugeObj = { _kind = "Gauge", Value = 65 }
+    function gaugeObj:Get() return self.Value end
+    function gaugeObj:Set(s)
+        self.Value = s
+        if gaugeRefs then gaugeRefs.value.Text = tostring(s) end
+    end
+    gaugeObj.SetValue = gaugeObj.Set
+    function gaugeObj:SetTitle(s) if gaugeRefs then gaugeRefs.title.Text = tostring(s) end end
+    function gaugeObj:SetLabel(s) if gaugeRefs then gaugeRefs.label.Text = tostring(s) end end
+    function gaugeObj:SetFooter(s) if gaugeRefs then gaugeRefs.footer.Text = tostring(s) end end
+    function gaugeObj:SetStats(t) applyStats(t) end
+    function self:AddGauge(o)
+        o = o or {}
+        if not gauge then buildGauge() end
+        gaugeRefs.title.Text = tostring(o.Title or "SYSTEM STATUS")
+        gaugeObj.Value = o.Value or 65
+        gaugeRefs.value.Text = tostring(o.Value or 65)
+        gaugeRefs.label.Text = tostring(o.Label or "WALK SPEED")
+        gaugeRefs.footer.Text = tostring(o.Footer or "1978 EDITION · ANALOG")
+        applyStats(o.Stats)
+        return gaugeObj
+    end
 
     function self:AddTab(name, icon)
         local key = tostring(name or "TAB"):upper()
@@ -408,6 +448,7 @@ function Solaris.CreateWindow(opts)
         function tab:AddDropdown(o) return self._win:_row("Dropdown", o) end
         function tab:AddParagraph(o) return self._win:_row("Paragraph", o) end
         function tab:AddColorPicker(o) return self._win:_row("ColorPicker", o) end
+        function tab:AddGauge(o) return self._win:AddGauge(o) end
         table.insert(self._tabs, tab)
         return tab
     end
@@ -593,7 +634,7 @@ function Solaris.CreateWindow(opts)
     end
 
     local foot = inst("Frame", main, { Size = UDim2.fromOffset(600, 16), Position = UDim2.fromOffset(20, 468),
-        BackgroundTransparency = 1, Visible = opts.ShowFooter ~= false, ZIndex = 2 })
+        BackgroundTransparency = 1, ZIndex = 2 })
     inst("Frame", foot, { Size = UDim2.fromOffset(600, 1), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 2 })
     local ft = label(foot, opts.Title or "SOLARIS", 9, C.Muted, true)
     ft.Position = UDim2.fromOffset(0, 3); ft.Size = UDim2.fromOffset(300, 12); ft.ZIndex = 3
