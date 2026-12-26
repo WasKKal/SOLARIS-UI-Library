@@ -1,5 +1,5 @@
 -- SOLARIS UI Library 完整示例
--- 演示窗口定制、选项卡、全部控件、取值/改值、配置读写与通知
+-- 演示窗口定制、动态面板、选项卡、全部控件、取值/改值、配置读写与通知
 
 local LIB_URLS = {
     "https://raw.githubusercontent.com/WasKKal/SOLARIS-UI-Library/main/Solaris.lua",
@@ -51,20 +51,24 @@ local General = Win:AddTab("General")
 local Visual = Win:AddTab("Visual")
 local System = Win:AddTab("System")
 
--- 左侧仪表盘作为控件按需调用 未调用时右侧控件区左右占满
+-- 左侧面板跟随所属选项卡 仅该页存在 切到无面板页时控件自动向左铺满
+-- 面板是圆形进度条 刻度随数值点亮 支持 Min / Max 映射进度范围
 local gauge = General:AddGauge({
-    Title = "SYSTEM STATUS", -- 仪表盘标题
-    Value = "65", -- 中心数值
-    Label = "WALK SPEED", -- 数值下方标注
+    Title = "FRAME RATE", -- 面板标题
+    Min = 0, -- 进度下限
+    Max = 240, -- 进度上限 决定圆形进度条刻度比例
+    Value = 60, -- 当前数值
+    Label = "FPS", -- 数值下方标注
     Footer = "1978 EDITION · ANALOG", -- 底部小字
     Stats = { -- 两条统计 { 名称, 比例(0~1), 颜色 }
-        { "FPS", 0.86, Color3.fromRGB(255, 107, 53) },
+        { "LOAD", 0.25, Color3.fromRGB(255, 107, 53) },
         { "PING", 0.42, Color3.fromRGB(74, 178, 128) },
     },
 })
--- gauge:SetValue(88) / gauge:SetTitle("...") / gauge:SetLabel("...") / gauge:SetFooter("...") / gauge:SetStats({...})
+-- gauge:Get() / gauge:SetValue(v) / gauge:SetRange(min, max) / gauge:SetTitle("...") / gauge:SetLabel("...")
+-- gauge:SetFooter("...") / gauge:SetStats({...}) / gauge:Show() / gauge:Hide()
 
--- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块 / 通知滑入 / 窗口淡入淡出
+-- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块 / 面板让位 / 通知滑入淡出
 
 -- 通用控件参数
 -- Title / Info / Default / Callback / ConfigKey
@@ -87,16 +91,19 @@ local master = General:AddToggle({
     end,
 })
 
--- 滑动条 Min / Max / Step 可选 SetMinMax 动态改范围
-local speed = General:AddSlider({
-    Title = "Walk Speed",
-    Min = 0,
-    Max = 200,
-    Step = 1,
-    Default = 65,
-    ConfigKey = "walkSpeed",
+-- FPS 滑条 调用 setfpscap() 并同步圆形进度条
+local fps = General:AddSlider({
+    Title = "FPS Cap",
+    Info = "调用 setfpscap() 动态变更圆形进度条",
+    Min = 30,
+    Max = 240,
+    Step = 5,
+    Default = 60,
+    ConfigKey = "fps",
     Callback = function(v)
-        print("[Solaris] Walk Speed =", v)
+        if type(setfpscap) == "function" then setfpscap(v) end
+        gauge:SetValue(v)
+        print("[Solaris] FPS Cap =", v, "· Gauge =", gauge:Get())
     end,
 })
 
@@ -131,16 +138,16 @@ local apply = General:AddButton({
         Win:ShowNotify({
             Title = "Ready",
             Info = "Master=" .. tostring(cfg.master)
-                .. " · Speed=" .. tostring(cfg.walkSpeed)
+                .. " · FPS=" .. tostring(cfg.fps)
                 .. " · " .. tostring(cfg.preset),
         })
     end,
 })
 
--- 视觉页
+-- 视觉页 无面板 控件自动铺满整行
 Visual:AddParagraph({
     Title = "Appearance",
-    Text = "下拉菜单与颜色可随时通过代码改写，示例见 System 页按钮。",
+    Text = "本页没有左侧面板，控件向左铺满；切回 General 时面板会滑入并让位。",
 })
 
 local glow = Visual:AddToggle({
@@ -160,10 +167,40 @@ local radiusSlider = Visual:AddSlider({
     ConfigKey = "cardRadius",
 })
 
--- 系统页 演示方法调用
+-- 系统页 演示动态面板与方法调用
 System:AddParagraph({
     Title = "Runtime",
-    Text = "按钮直接调用窗口方法：改值、重设选项、缩放、最小化。",
+    Text = "面板按需挂载：打开开关会在当前页动态生成面板并挤开控件，关闭后控件重新铺满。",
+})
+
+local dynPanel = nil
+System:AddToggle({
+    Title = "Telemetry Panel",
+    Info = "按需挂载左侧面板",
+    Default = false,
+    ConfigKey = "telemetry",
+    Callback = function(v)
+        if v then
+            if not dynPanel then
+                dynPanel = System:AddGauge({
+                    Title = "TELEMETRY",
+                    Min = 0,
+                    Max = 100,
+                    Value = 42,
+                    Label = "LOAD",
+                    Footer = "DYNAMIC PANEL · 按需挂载",
+                    Stats = {
+                        { "CPU", 0.42, Color3.fromRGB(255, 107, 53) },
+                        { "MEM", 0.28, Color3.fromRGB(74, 178, 128) },
+                    },
+                })
+            else
+                dynPanel:Show()
+            end
+        elseif dynPanel then
+            dynPanel:Hide()
+        end
+    end,
 })
 
 System:AddButton({
@@ -172,7 +209,7 @@ System:AddButton({
     ButtonText = "MUTATE",
     Callback = function()
         master:Set(false)
-        speed:SetValue(120)
+        fps:SetValue(144)
         preset:SetOptions({ "Aurora", "Solaris", "Noir" })
         preset:SetValue("Solaris")
         accent:SetValue(Color3.fromRGB(255, 107, 53))
@@ -192,6 +229,12 @@ System:AddButton({
     end,
 })
 
+-- 通知说明
+-- 默认 3.6 秒自动淡出 不常驻
+-- 鼠标移入暂停计时 移出继续 点击通知立即关闭
+-- 多条通知自动堆叠 最多同时显示 4 条 超出先移除最早一条
+-- Win:ShowNotify({ Title, Info, Width, Duration, Icon, Accent, AccentTo, Background, Radius, Position, Callback })
+
 -- 窗口方法一览
 -- Win:SetTitle("SOLARIS") -- 改底栏标识
 -- Win:SetInfo("新的副标题") -- 改标题栏副标题
@@ -199,11 +242,10 @@ System:AddButton({
 -- Win:Minimize() -- 隐藏主窗并显示右上角恢复圆点
 -- Win:Restore() -- 恢复主窗
 -- Win:Close() -- 销毁界面
--- Win:GetConfig() / Win:SetConfig({ master = true, walkSpeed = 80 }) -- 读写带 ConfigKey 的控件值
+-- Win:GetConfig() / Win:SetConfig({ master = true, fps = 120 }) -- 读写带 ConfigKey 的控件值
 -- Win:GetTabBar() -- 获取选项卡栏实例
--- Win:ShowNotify({ Title = "提示", Info = "内容", Width = 250 }) -- 弹出通知 支持 Icon / Accent / AccentTo / Position / Background / Radius
 
 Win:ShowNotify({
     Title = "Ready",
-    Info = "UI 已加载完成 · 这是通知样式预览",
+    Info = "UI 已加载完成 · 通知 3.6 秒后自动消退",
 })
