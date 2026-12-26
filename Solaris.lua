@@ -135,7 +135,7 @@ local DEFAULT_ICONS = {
 function Solaris.CreateWindow(opts)
     opts = opts or {}
     local self = setmetatable({
-        _tabs = {}, _rows = 0, _rowsList = {}, _config = {}, _closePopups = {}, _pages = {}, _pageH = {}, _pageAcc = {},
+        _tabs = {}, _rows = 0, _rowsList = {}, _config = {}, _closePopups = {}, _pages = {}, _pageH = {}, _pageAcc = {}, _toasts = {},
     }, Solaris)
     local BASE_C = C
     local C = setmetatable({}, { __index = BASE_C })
@@ -189,11 +189,19 @@ function Solaris.CreateWindow(opts)
     local main = inst("CanvasGroup", gui, { Name = "Main", Size = UDim2.fromOffset(W, H),
         Position = UDim2.new(0.5, offX - W * baseScale / 2, 0.5, offY - H * baseScale / 2),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 1 })
-    corner(main, radius); stroke(main, C.Edge, 2, 0)
+    corner(main, radius)
+    local mainStroke = stroke(main, C.Edge, 2, 0)
+    mainStroke.Transparency = 1
     self.main = main
     local border = inst("Frame", main, { Name = "Border", Size = UDim2.new(1, -2, 1, -2),
         Position = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 70 })
-    corner(border, radius - 1); stroke(border, C.Edge, 2, 0)
+    corner(border, radius - 1)
+    local borderStroke = stroke(border, C.Edge, 2, 0)
+    borderStroke.Transparency = 1
+    local function fadeWindow(a, dur, style, dir)
+        play(self, "_mainStrokeTw", mainStroke, dur, { Transparency = a }, style, dir)
+        play(self, "_borderStrokeTw", borderStroke, dur, { Transparency = a }, style, dir)
+    end
     local mainScale = inst("UIScale", main, { Scale = baseScale })
     self.Scale = mainScale
 
@@ -278,6 +286,7 @@ function Solaris.CreateWindow(opts)
         hidden = true
         closeAllPopups()
         local t = play(self, "_visTw", main, 0.12, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        fadeWindow(1, 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
         t.Completed:Connect(function()
             if closed then gui:Destroy() end
         end)
@@ -288,6 +297,7 @@ function Solaris.CreateWindow(opts)
         hidden = true
         closeAllPopups()
         local t = play(self, "_visTw", main, 0.14, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        fadeWindow(1, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
         t.Completed:Connect(function()
             if hidden then main.Visible = false; restore.Visible = true end
         end)
@@ -298,6 +308,7 @@ function Solaris.CreateWindow(opts)
         restore.Visible = false
         main.Visible = true
         play(self, "_visTw", main, 0.2, { GroupTransparency = 0 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        fadeWindow(0, 0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
     end
     function self:SetScale(s)
         scaleIdx = 0
@@ -368,6 +379,8 @@ function Solaris.CreateWindow(opts)
     local TAB_PAD = 5
     local TAB_MAX = 600
 
+    local updatePanel = nil
+
     local function selectTab(idx)
         if idx == activeTab or not self._pages[idx] then return end
         closeAllPopups()
@@ -396,12 +409,18 @@ function Solaris.CreateWindow(opts)
             end
         end
         local k = 0
+        if updatePanel then updatePanel(false) end
         for _, row in ipairs(self._rowsList) do
             if row._tabIdx == idx and row._card.Visible then
                 local c = row._card
                 c.GroupTransparency = 1
+                if row._stroke then row._stroke.Transparency = 1 end
                 play(row, "_fadeTw", c, 0.24, { GroupTransparency = 0 },
                     Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.16, k * 0.025)
+                if row._stroke then
+                    play(row, "_strokeFadeTw", row._stroke, 0.24, { Transparency = 0 },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.16, k * 0.025)
+                end
                 k = k + 1
             end
         end
@@ -455,86 +474,195 @@ function Solaris.CreateWindow(opts)
     buildTabBar()
     self.GetTabBar = function() return tabbar end
 
-    local gauge, gaugeObj, gaugeRefs, gaugeStats = nil, nil, nil, nil
-    local gaugeAnim = {}
-    local function buildGauge()
-        gauge = inst("Frame", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310), Position = UDim2.fromOffset(20, 152),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, Visible = true, ZIndex = 3 })
-        corner(gauge, 16); stroke(gauge, C.Edge, 2, 0)
-        local lh = label(gauge, "SYSTEM STATUS", 11, C.Ink, true)
-        lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(160, 18); lh.ZIndex = 3
-        inst("Frame", gauge, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
-            BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
-        local ring = inst("Frame", gauge, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
-            BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 3 })
-        corner(ring, 70); grad(ring, C.Sun, C.Rose, 90)
-        local ringIn = inst("Frame", ring, { Size = UDim2.fromOffset(116, 116), Position = UDim2.fromOffset(12, 12),
-            BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 4 })
-        corner(ringIn, 58)
-        local gv = label(ringIn, "65", 44, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-        gv.Size = UDim2.new(1, 0, 0.66, 0); gv.Position = UDim2.new(0, 0, 0, 6); gv.ZIndex = 5
-        local gl = label(ringIn, "WALK SPEED", 9, C.Rose, true, Enum.TextXAlignment.Center)
-        gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.66, 0); gl.ZIndex = 5
-        gaugeRefs = { title = lh, value = gv, label = gl, footer = nil, stats = {} }
-        gaugeStats = { { "FPS", 0.86, C.Sun }, { "PING", 0.42, C.Mint } }
-        for i = 1, 2 do
-            local y = 206 + (i - 1) * 38
-            local sl = label(gauge, gaugeStats[i][1], 10, C.Ink, true)
-            sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 3
-            local st = inst("Frame", gauge, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
-                BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 3 })
-            corner(st, 3)
-            local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, gaugeStats[i][2])), 1),
-                BackgroundColor3 = gaugeStats[i][3], BorderSizePixel = 0, ZIndex = 4 })
-            corner(sf, 3)
-            gaugeRefs.stats[i] = { name = sl, fill = sf }
-        end
-        local lf = label(gauge, "1978 EDITION · ANALOG", 9, C.Muted, false)
-        lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 3
-        gaugeRefs.footer = lf
-        body.Size = UDim2.fromOffset(388, 310)
-        body.Position = UDim2.fromOffset(232, 152)
+    local GAUGE_N = 44
+    local layoutAnim = {}
+
+    local function mixCol(a, b, t)
+        return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
     end
-    local function applyStats(t)
+
+    updatePanel = function(instant)
+        local curTab = self._tabs[activeTab]
+        local curG = nil
+        if curTab and curTab._gauge and curTab._gaugeShown then curG = curTab._gauge._obj end
+        local bx, bw = 20, 600
+        if curG then bx, bw = 232, 388 end
+        if instant then
+            body.Position = UDim2.fromOffset(bx, 152)
+            body.Size = UDim2.fromOffset(bw, 310)
+            for _, tb in ipairs(self._tabs) do
+                local g = tb._gauge and tb._gauge._obj
+                if g then
+                    local on = (g == curG)
+                    g.Visible = on
+                    g.Position = UDim2.fromOffset(20, 152)
+                    g.GroupTransparency = on and 0 or 1
+                    g._stroke.Transparency = on and 0 or 1
+                end
+            end
+            return
+        end
+        play(layoutAnim, "bodyPos", body, 0.26, { Position = UDim2.fromOffset(bx, 152) },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        play(layoutAnim, "bodySize", body, 0.26, { Size = UDim2.fromOffset(bw, 310) },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        for _, tb in ipairs(self._tabs) do
+            local g = tb._gauge and tb._gauge._obj
+            if g then
+                local on = (g == curG)
+                if on then
+                    if not g.Visible or g.GroupTransparency > 0.999 then
+                        g.Visible = true
+                        g.Position = UDim2.fromOffset(10, 152)
+                        g.GroupTransparency = 1
+                        g._stroke.Transparency = 1
+                    end
+                    play(g, "_panelTw", g, 0.24, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                    play(g, "_panelStrokeTw", g._stroke, 0.24, { Transparency = 0 },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                elseif g.Visible then
+                    local myTab = tb
+                    local tw = play(g, "_panelTw", g, 0.18, { GroupTransparency = 1, Position = UDim2.fromOffset(10, 152) },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                    play(g, "_panelStrokeTw", g._stroke, 0.18, { Transparency = 1 },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                    tw.Completed:Connect(function()
+                        local showNow = (self._tabs[activeTab] == myTab) and myTab._gaugeShown
+                        if not showNow and g.GroupTransparency > 0.999 then g.Visible = false end
+                    end)
+                end
+            end
+        end
+    end
+
+    local function applyGaugeStats(h, t)
         if type(t) ~= "table" then return end
         for i = 1, 2 do
             local d = t[i]
             if type(d) == "table" then
-                gaugeStats[i][1] = d[1] or gaugeStats[i][1]
-                gaugeStats[i][2] = d[2] or gaugeStats[i][2]
-                gaugeStats[i][3] = d[3] or gaugeStats[i][3]
+                h._stats[i][1] = d[1] or h._stats[i][1]
+                h._stats[i][2] = d[2] or h._stats[i][2]
+                h._stats[i][3] = d[3] or h._stats[i][3]
             end
         end
         for i = 1, 2 do
-            local ref = gaugeRefs.stats[i]
-            ref.name.Text = tostring(gaugeStats[i][1])
-            ref.fill.BackgroundColor3 = gaugeStats[i][3]
-            play(gaugeAnim, "stat" .. i, ref.fill, 0.32,
-                { Size = UDim2.fromScale(math.max(0, math.min(1, gaugeStats[i][2] or 0)), 1) },
+            local ref = h.Refs.stats[i]
+            ref.name.Text = tostring(h._stats[i][1])
+            ref.fill.BackgroundColor3 = h._stats[i][3]
+            play(h, "stat" .. i, ref.fill, 0.32,
+                { Size = UDim2.fromScale(math.max(0, math.min(1, h._stats[i][2] or 0)), 1) },
                 Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
         end
     end
-    gaugeObj = { _kind = "Gauge", Value = 65 }
-    function gaugeObj:Get() return self.Value end
-    function gaugeObj:Set(s)
-        self.Value = s
-        if gaugeRefs then gaugeRefs.value.Text = tostring(s) end
-    end
-    gaugeObj.SetValue = gaugeObj.Set
-    function gaugeObj:SetTitle(s) if gaugeRefs then gaugeRefs.title.Text = tostring(s) end end
-    function gaugeObj:SetLabel(s) if gaugeRefs then gaugeRefs.label.Text = tostring(s) end end
-    function gaugeObj:SetFooter(s) if gaugeRefs then gaugeRefs.footer.Text = tostring(s) end end
-    function gaugeObj:SetStats(t) applyStats(t) end
-    function self:AddGauge(o)
+
+    local function makeGauge(tab, o)
         o = o or {}
-        if not gauge then buildGauge() end
-        gaugeRefs.title.Text = tostring(o.Title or "SYSTEM STATUS")
-        gaugeObj.Value = o.Value or 65
-        gaugeRefs.value.Text = tostring(o.Value or 65)
-        gaugeRefs.label.Text = tostring(o.Label or "WALK SPEED")
-        gaugeRefs.footer.Text = tostring(o.Footer or "1978 EDITION · ANALOG")
-        applyStats(o.Stats)
-        return gaugeObj
+        local gauge = inst("CanvasGroup", main, { Name = "Gauge", Size = UDim2.fromOffset(196, 310),
+            Position = UDim2.fromOffset(20, 152), BackgroundColor3 = C.Card, BorderSizePixel = 0,
+            Visible = false, GroupTransparency = 1, ZIndex = 3 })
+        corner(gauge, 16)
+        local gStroke = stroke(gauge, C.Edge, 2, 0)
+        gStroke.Transparency = 1
+        gauge._stroke = gStroke
+        local lh = label(gauge, tostring(o.Title or "SYSTEM STATUS"), 11, C.Ink, true)
+        lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(164, 18); lh.ZIndex = 3
+        inst("Frame", gauge, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
+            BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
+        local ring = inst("Frame", gauge, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
+            BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3 })
+        local ringIn = inst("Frame", ring, { Size = UDim2.fromOffset(100, 100), Position = UDim2.fromOffset(20, 20),
+            BackgroundColor3 = C.Card, BorderSizePixel = 0, ZIndex = 5 })
+        corner(ringIn, 50)
+        local gv = label(ringIn, tostring(o.Value ~= nil and o.Value or 60), 32, C.Ink, true,
+            Enum.TextXAlignment.Center, FONT_D)
+        gv.Size = UDim2.new(1, 0, 0.62, 0); gv.Position = UDim2.new(0, 0, 0, 8); gv.ZIndex = 6
+        local gl = label(ringIn, tostring(o.Label or "FPS"), 9, C.Rose, true, Enum.TextXAlignment.Center)
+        gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.60, 0); gl.ZIndex = 6
+        local ticks, tickCols = {}, {}
+        for i = 1, GAUGE_N do
+            local a = (i - 1) / GAUGE_N * math.pi * 2
+            local tk = inst("Frame", ring, { Name = "Tick" .. i, Size = UDim2.fromOffset(4, 10), AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromOffset(70 + math.sin(a) * 59, 70 - math.cos(a) * 59),
+                Rotation = math.deg(a), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.55,
+                BorderSizePixel = 0, ZIndex = 4 })
+            corner(tk, 2)
+            ticks[i] = tk
+            tickCols[i] = mixCol(C.Sun, C.Rose, (i - 1) / math.max(1, GAUGE_N - 1))
+        end
+        local stats = { { "FPS", 0.86, C.Sun }, { "PING", 0.42, C.Mint } }
+        local refs = { title = lh, value = gv, label = gl, footer = nil, stats = {}, ticks = ticks, tickCols = tickCols }
+        for i = 1, 2 do
+            local y = 206 + (i - 1) * 38
+            local sl = label(gauge, stats[i][1], 10, C.Ink, true)
+            sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 4
+            local st = inst("Frame", gauge, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
+                BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 4 })
+            corner(st, 3)
+            local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, stats[i][2])), 1),
+                BackgroundColor3 = stats[i][3], BorderSizePixel = 0, ZIndex = 5 })
+            corner(sf, 3)
+            refs.stats[i] = { name = sl, fill = sf }
+        end
+        local lf = label(gauge, tostring(o.Footer or "1978 EDITION · ANALOG"), 8, C.Muted, false)
+        lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 4
+        refs.footer = lf
+        local h = { _kind = "Gauge", Value = 60, Min = o.Min or 0, Max = o.Max or 100,
+            _tab = tab, _obj = gauge, Refs = refs, _stats = stats }
+        function h:_paint(pct)
+            local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
+            for i = 1, GAUGE_N do
+                local tk = ticks[i]
+                if i <= active then
+                    tk.BackgroundColor3 = tickCols[i]
+                    tk.BackgroundTransparency = 0
+                else
+                    tk.BackgroundColor3 = C.Edge
+                    tk.BackgroundTransparency = 0.55
+                end
+            end
+        end
+        function h:SetValue(v, instant)
+            local n = tonumber(v)
+            if n == nil then n = self.Value end
+            self.Value = n
+            local show = (n == math.floor(n)) and math.floor(n) or (math.floor(n * 10 + 0.5) / 10)
+            refs.value.Text = tostring(show)
+            local span = math.max(0.0001, (self.Max or 100) - (self.Min or 0))
+            self:_paint((n - (self.Min or 0)) / span)
+        end
+        h.Set = h.SetValue
+        function h:Get() return self.Value end
+        h.GetValue = h.Get
+        function h:SetTitle(s) refs.title.Text = tostring(s) end
+        function h:SetLabel(s) refs.label.Text = tostring(s) end
+        function h:SetFooter(s) refs.footer.Text = tostring(s) end
+        function h:SetStats(t) applyGaugeStats(self, t) end
+        function h:SetRange(mn, mx)
+            if mn ~= nil then self.Min = mn end
+            if mx ~= nil then self.Max = mx end
+            self:SetValue(self.Value, true)
+        end
+        function h:SetVisible(b)
+            tab._gaugeShown = b and true or false
+            if tab._idx == activeTab then updatePanel(false) end
+        end
+        h.Show = function(t) t:SetVisible(true) end
+        h.Hide = function(t) t:SetVisible(false) end
+        h.IsVisible = function() return tab._gaugeShown end
+        h:SetValue(o.Value ~= nil and o.Value or 60, true)
+        applyGaugeStats(h, o.Stats)
+        return h
+    end
+
+    local function applyGaugeOptions(h, o)
+        if o.Min ~= nil then h.Min = o.Min end
+        if o.Max ~= nil then h.Max = o.Max end
+        if o.Title ~= nil then h:SetTitle(o.Title) end
+        if o.Label ~= nil then h:SetLabel(o.Label) end
+        if o.Footer ~= nil then h:SetFooter(o.Footer) end
+        if o.Stats ~= nil then h:SetStats(o.Stats) end
+        if o.Value ~= nil then h:SetValue(o.Value, true) end
     end
 
     function self:AddTab(name, icon)
@@ -557,7 +685,17 @@ function Solaris.CreateWindow(opts)
         function tab:AddDropdown(o) return self._win:_row("Dropdown", o, self) end
         function tab:AddParagraph(o) return self._win:_row("Paragraph", o, self) end
         function tab:AddColorPicker(o) return self._win:_row("ColorPicker", o, self) end
-        function tab:AddGauge(o) return self._win:AddGauge(o) end
+        function tab:AddGauge(o)
+            o = o or {}
+            if not self._gauge then
+                self._gaugeShown = true
+                self._gauge = makeGauge(self, o)
+            else
+                applyGaugeOptions(self._gauge, o)
+            end
+            if self._idx == activeTab then updatePanel(false) end
+            return self._gauge
+        end
         table.insert(self._tabs, tab)
         if not found then buildTabBar() end
         return tab
@@ -580,12 +718,13 @@ function Solaris.CreateWindow(opts)
         local card = inst("CanvasGroup", page, { Size = UDim2.new(1, -4, 0, rowh),
             BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0,
             Visible = o.Visible ~= false, LayoutOrder = self._rows, ZIndex = 2 })
-        corner(card, o.Radius or 10); stroke(card, o.BorderColor or C.Edge, 1, 0)
+        corner(card, o.Radius or 10)
+        local cardStroke = stroke(card, o.BorderColor or C.Edge, 1, 0)
         local accent = inst("Frame", card, { Size = UDim2.fromOffset(accentW, rowh + 10), Position = UDim2.fromOffset(0, -5),
             BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
         corner(accent, 2); grad(accent, accentFrom, accentTo, 90)
         local obj = { Value = o.Default, _kind = kind, _cb = o.Callback, _configKey = o.ConfigKey,
-            _card = card, _tabIdx = tabIdx, _userVisible = o.Visible ~= false }
+            _card = card, _stroke = cardStroke, _tabIdx = tabIdx, _userVisible = o.Visible ~= false }
         local tx = label(card, o.Title or kind, 14, C.Ink, true)
         tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(230, 20); tx.ZIndex = 3
         local sub = label(card, o.Info or o.Desc or "Solaris module", 10, C.Muted, false)
@@ -761,7 +900,8 @@ function Solaris.CreateWindow(opts)
             local menu = inst("CanvasGroup", main, { Name = "DropdownMenu", Size = UDim2.fromOffset(MENU_W, 0),
                 Position = UDim2.fromOffset(0, 0), BackgroundColor3 = C.Card, BorderSizePixel = 0,
                 GroupTransparency = 0, Visible = false, ZIndex = 60 })
-            corner(menu, 12); stroke(menu, C.Edge, 1, 0)
+            corner(menu, 12)
+            local menuStroke = stroke(menu, C.Edge, 1, 0)
             local list = inst("ScrollingFrame", menu, { Name = "List", Size = UDim2.new(1, 0, 1, 0),
                 BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
                 ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 61 })
@@ -845,10 +985,13 @@ function Solaris.CreateWindow(opts)
                 menu.Position = UDim2.fromOffset(ox, startY)
                 menu.Size = UDim2.fromOffset(MENU_W, 1)
                 menu.GroupTransparency = 0.25
+                menuStroke.Transparency = 0.25
                 menu.Visible = true
                 play(menuState, "menu", menu, 0.2, {
                     Size = UDim2.fromOffset(MENU_W, usedH), Position = UDim2.fromOffset(ox, finalY), GroupTransparency = 0,
                 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                play(menuState, "menuStroke", menuStroke, 0.2, { Transparency = 0 },
+                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                 play(menuState, "arrow", arrow, 0.2, { Rotation = 180 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                 outsideConn = uis.InputBegan:Connect(function(input)
                     if not menuOpen then return end
@@ -868,12 +1011,19 @@ function Solaris.CreateWindow(opts)
                 if instant then
                     menu.Visible = false
                     menu.GroupTransparency = 0
+                    menuStroke.Transparency = 0
                     return
                 end
                 local t = play(menuState, "menu", menu, 0.14, { Size = UDim2.fromOffset(MENU_W, 1), GroupTransparency = 1 },
                     Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                play(menuState, "menuStroke", menuStroke, 0.14, { Transparency = 1 },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.In)
                 t.Completed:Connect(function()
-                    if not menuOpen then menu.Visible = false; menu.GroupTransparency = 0 end
+                    if not menuOpen then
+                        menu.Visible = false
+                        menu.GroupTransparency = 0
+                        menuStroke.Transparency = 0
+                    end
                 end)
             end
 
@@ -948,27 +1098,110 @@ function Solaris.CreateWindow(opts)
     function self:ShowNotify(o)
         o = o or {}
         local nw = o.Width or 250
+        local nh = 62
         local from = o.Accent or C.Sun
         local to = o.AccentTo or C.Rose
-        local finalPos = o.Position or UDim2.new(1, -nw - 26, 1, -84)
-        local toast = inst("CanvasGroup", gui, { Size = UDim2.fromOffset(nw, 62),
-            Position = UDim2.new(finalPos.X.Scale, finalPos.X.Offset + 20, finalPos.Y.Scale, finalPos.Y.Offset + 8),
-            BackgroundColor3 = o.Background or C.Card, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20 })
-        corner(toast, o.Radius or 14); stroke(toast, from, 2, 0)
+        local duration = o.Duration
+        if duration == nil then duration = 3.6 end
+        local custom = o.Position ~= nil
+        local base = o.Position or UDim2.new(1, -nw - 26, 1, -84)
+        local list = self._toasts
+        if #list >= 4 then
+            local old = list[1]
+            if old and old.Dismiss then old.Dismiss(true) end
+        end
+        local toast = inst("CanvasGroup", gui, { Name = "Notify", Size = UDim2.fromOffset(nw, nh),
+            Position = UDim2.fromOffset(base.X.Offset + 22, base.Y.Offset), BackgroundColor3 = o.Background or C.Card,
+            BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20 })
+        corner(toast, o.Radius or 14)
+        local toastStroke = stroke(toast, from, 2, 0)
+        toastStroke.Transparency = 1
         local accent = inst("Frame", toast, { Size = UDim2.fromOffset(o.AccentWidth or 5, 74), Position = UDim2.fromOffset(0, -6),
-            BackgroundColor3 = from, BorderSizePixel = 0, ZIndex = 21 }); corner(accent, 2); grad(accent, from, to, 90)
+            BackgroundColor3 = from, BorderSizePixel = 0, ZIndex = 21 })
+        corner(accent, 2); grad(accent, from, to, 90)
         local ni = inst("ImageLabel", toast, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(14, 9),
             BackgroundTransparency = 1, ZIndex = 22 }); applyIcon(ni, o.Icon or "bell", to)
         local t = label(toast, o.Title or "Solaris", 14, C.Ink, true, nil, FONT_D)
         t.Position = UDim2.fromOffset(42, 8); t.Size = UDim2.fromOffset(nw - 54, 24); t.ZIndex = 21
         local s = label(toast, o.Info or "", 11, C.Muted)
         s.Position = UDim2.fromOffset(16, 34); s.Size = UDim2.fromOffset(nw - 30, 20); s.ZIndex = 21
-        play(nil, nil, toast, 0.3, { Position = finalPos, GroupTransparency = 0 },
+        local lifeTrack = inst("Frame", toast, { Name = "LifeTrack", Size = UDim2.new(1, 0, 0, 4),
+            Position = UDim2.new(0, 0, 1, -4), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.6,
+            BorderSizePixel = 0, ZIndex = 22 })
+        local life = inst("Frame", lifeTrack, { Name = "Life", Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = from, BorderSizePixel = 0, ZIndex = 23 })
+        corner(life, 2); grad(life, from, to, 0)
+        if not (duration and duration > 0) then lifeTrack.Visible = false end
+        local hit = inst("TextButton", toast, { Name = "Hit", Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 26 })
+        local rec = { obj = toast, w = nw, h = nh, base = base, custom = custom, closed = false, paused = false }
+        function rec.Slot(i)
+            if rec.custom then
+                return UDim2.new(rec.base.X.Scale, rec.base.X.Offset, rec.base.Y.Scale, rec.base.Y.Offset + i * (nh + 10))
+            end
+            return UDim2.new(1, -nw - 26, 1, -84 - i * (nh + 10))
+        end
+        function rec.Dismiss(instant)
+            if rec.closed then return end
+            rec.closed = true
+            if rec.lifeTw then pcall(function() rec.lifeTw:Cancel() end) end
+            local idx = table.find(list, rec)
+            if idx then table.remove(list, idx) end
+            for i, r in ipairs(list) do
+                if not r.closed then
+                    play(r, "_stackTw", r.obj, 0.22, { Position = r.Slot(i - 1) },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                end
+            end
+            if instant then
+                if toast.Parent then toast:Destroy() end
+                return
+            end
+            local cur = toast.Position
+            local tw = play(rec, "_outTw", toast, 0.18, {
+                Position = UDim2.new(cur.X.Scale, cur.X.Offset + 26, cur.Y.Scale, cur.Y.Offset),
+                GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            play(rec, "_outStrokeTw", toastStroke, 0.18, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            tw.Completed:Connect(function()
+                if toast.Parent then toast:Destroy() end
+            end)
+        end
+        rec.slot = #list
+        table.insert(list, rec)
+        local target = rec.Slot(rec.slot)
+        toast.Position = UDim2.new(target.X.Scale, target.X.Offset + 22, target.Y.Scale, target.Y.Offset)
+        play(rec, "_inTw", toast, 0.28, { Position = target, GroupTransparency = 0 },
             Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        play(rec, "_inStrokeTw", toastStroke, 0.28, { Transparency = 0 },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        if duration and duration > 0 then
+            local lt = TweenService:Create(life, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+            rec.lifeTw = lt
+            lt:Play()
+            lt.Completed:Connect(function()
+                if not rec.closed and not rec.paused then rec.Dismiss(false) end
+            end)
+        end
+        hit.MouseEnter:Connect(function()
+            if rec.closed or not rec.lifeTw then return end
+            rec.paused = true
+            pcall(function() rec.lifeTw:Pause() end)
+        end)
+        hit.MouseLeave:Connect(function()
+            if rec.closed or not rec.lifeTw then return end
+            rec.paused = false
+            pcall(function() rec.lifeTw:Play() end)
+        end)
+        hit.MouseButton1Click:Connect(function()
+            if rec.closed then return end
+            if type(o.Callback) == "function" then pcall(o.Callback, self) end
+            rec.Dismiss(false)
+        end)
         return toast
     end
 
     play(self, "_openTw", main, 0.24, { GroupTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    fadeWindow(0, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
     return self
 end
