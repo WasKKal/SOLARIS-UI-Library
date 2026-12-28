@@ -67,14 +67,20 @@ local gauge = General:AddGauge({
     Value = 60, -- 当前数值
     Label = "FPS", -- 数值下方标注
     Footer = "1978 EDITION · ANALOG", -- 底部小字
-    Stats = { -- 两条统计 { 名称, 比例(0~1), 颜色 }
+    Stats = { -- 两条统计 { 名称, 比例(0~1), 颜色 } 颜色也可传函数或阈值表 随比例自动变色
         { "LOAD", 0.25, Color3.fromRGB(255, 107, 53) },
-        { "PING", 0.42, Color3.fromRGB(74, 178, 128) },
+        { "PING", 0.42, { -- 按 PING 比例自动配色 { 上限, 颜色 }
+            { 0.35, Color3.fromRGB(74, 178, 128) }, -- 低延迟 绿
+            { 0.70, Color3.fromRGB(255, 183, 3) }, -- 中延迟 琥珀
+            { 1.00, Color3.fromRGB(230, 57, 70) }, -- 高延迟 玫瑰红
+        } },
     },
 })
 -- gauge:Get() / gauge:SetValue(v) / gauge:SetRange(min, max) / gauge:SetTitle("...") / gauge:SetLabel("...")
 -- gauge:SetFooter("...") / gauge:SetStats({...}) / gauge:Show() / gauge:Hide()
--- 统计进度条改值带微动效 填充过渡 + 扫光 + 亮边脉冲 + 标签闪色 传入第二参数 true 可即时落位
+-- gauge:SetStat("PING", 0.6) / gauge:SetStatColor("PING", Color3.fromRGB(...)) / gauge:GetStat("PING")
+-- 统计进度条改值与改色均带微动效 填充与颜色过渡 + 扫光 + 亮边脉冲 + 标签闪色 传入末参 true 可即时落位
+-- SetStatColor(key, nil) 恢复初始颜色规则 键可为索引 1/2 或统计名称（忽略大小写）
 
 -- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块拉伸扫光 / 面板刻度扫入 / 通知滑入淡出
 
@@ -112,6 +118,21 @@ local fps = General:AddSlider({
         if type(setfpscap) == "function" then setfpscap(v) end
         gauge:SetValue(v)
         print("[Solaris] FPS Cap =", v, "· Gauge =", gauge:Get())
+    end,
+})
+
+-- Ping 滑条 动态改变 PING 进度条 颜色随延迟阈值自动过渡
+local ping = General:AddSlider({
+    Title = "Network Ping",
+    Info = "动态改变 PING 比例与进度条颜色",
+    Min = 0,
+    Max = 200,
+    Step = 5,
+    Default = 42,
+    ConfigKey = "ping",
+    Callback = function(v)
+        gauge:SetStatColor("PING", nil) -- 恢复按延迟自动配色
+        gauge:SetStat("PING", v / 200)
     end,
 })
 
@@ -223,10 +244,9 @@ System:AddButton({
         accent:SetValue(Color3.fromRGB(255, 107, 53))
         apply:SetText("APPLIED")
         glow:SetCallback(function(v) print("[Solaris] Glow 回调已替换 =", v) end)
-        gauge:SetStats({
-            { "LOAD", 0.68, Color3.fromRGB(255, 107, 53) },
-            { "PING", 0.54, Color3.fromRGB(74, 178, 128) },
-        })
+        gauge:SetStat("LOAD", 0.68, Color3.fromRGB(255, 107, 53))
+        ping:SetValue(108) -- 同步滑条 按延迟自动配色
+        gauge:SetStatColor("PING", Color3.fromRGB(94, 234, 212)) -- 动态改进度条颜色 后续拖动恢复延迟配色
         Win:SetRPM(120) -- 动态改徽章数值 数字弹跳 + 脉冲环扩散
         Win:ShowNotify({ Title = "已改写", Info = "Toggles / Slider / Dropdown / Color", Accent = Color3.fromRGB(74, 178, 128) })
     end,
