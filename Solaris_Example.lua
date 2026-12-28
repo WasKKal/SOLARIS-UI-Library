@@ -33,12 +33,28 @@ if not Solaris then
 end
 
 -- 创建窗口 仅保留基础标题与 RPM 徽章配置
+-- 界面自动挂载到 gethui() 隐藏容器 全部控件层级统一抬升 1000000
 local Win = Solaris.CreateWindow({
     Title = "SOLARIS", -- 底栏标识
     WindowTitle = "SOLARIS", -- 标题栏大标题
     Info = "RETRO SUNSET · 日落复古仪表盘", -- 标题栏副标题
     ShowRPM = true, -- 显示右上角 RPM 机械圆章徽章 不填默认显示
-    RPM = "78", -- RPM 机械圆章数字
+    RPM = "78", -- RPM 机械圆章数字 可传数字或字符串 也可直接传配置表
+    RPMBadge = { -- 徽章定制 全部可选
+        Size = 60, -- 直径
+        Label = "RPM", -- 圆章下方小字
+        Min = 0, -- 动态游标量程下限
+        Max = 100, -- 动态游标量程上限 决定游标绕圆角度
+        -- X = 558, Y = 11, -- 徽章在标题栏中的位置 不填自动靠右
+        -- Background = Color3.fromRGB(255, 246, 232), -- 底色
+        -- Border = Color3.fromRGB(43, 27, 23), -- 描边色
+        -- BorderWidth = 2, -- 描边粗细
+        -- NumberColor = Color3.fromRGB(43, 27, 23), -- 数字颜色
+        -- LabelColor = Color3.fromRGB(230, 57, 70), -- 标签颜色
+        -- DotColor = Color3.fromRGB(255, 183, 3), -- 游标与脉冲环颜色
+        -- NumberSize = 22, LabelSize = 9, -- 字号
+        -- LabelVisible = true, -- 是否显示下方标签
+    },
     -- Theme = { Sun = Color3.fromRGB(255, 122, 61) }, -- 覆盖任意调色板键 可选
     -- Fonts = { Regular = Enum.Font.Gotham, Bold = Enum.Font.GothamBold, Display = Enum.Font.GothamBlack }, -- 覆盖字体 可选
     OnScale = function(scale) -- 比例切换时追加回调 不覆盖默认切换行为
@@ -67,6 +83,7 @@ local gauge = General:AddGauge({
 })
 -- gauge:Get() / gauge:SetValue(v) / gauge:SetRange(min, max) / gauge:SetTitle("...") / gauge:SetLabel("...")
 -- gauge:SetFooter("...") / gauge:SetStats({...}) / gauge:Show() / gauge:Hide()
+-- 统计进度条改值带微动效 填充过渡 + 扫光 + 亮边脉冲 + 标签闪色 传入第二参数 true 可即时落位
 
 -- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块 / 面板让位 / 通知滑入淡出
 
@@ -215,6 +232,11 @@ System:AddButton({
         accent:SetValue(Color3.fromRGB(255, 107, 53))
         apply:SetText("APPLIED")
         glow:SetCallback(function(v) print("[Solaris] Glow 回调已替换 =", v) end)
+        gauge:SetStats({
+            { "LOAD", 0.68, Color3.fromRGB(255, 107, 53) },
+            { "PING", 0.54, Color3.fromRGB(74, 178, 128) },
+        })
+        Win:SetRPM(120) -- 动态改徽章数值 数字弹跳 + 游标滑动 + 脉冲环
         Win:ShowNotify({ Title = "已改写", Info = "Toggles / Slider / Dropdown / Color", Accent = Color3.fromRGB(74, 178, 128) })
     end,
 })
@@ -244,6 +266,9 @@ System:AddButton({
 -- Win:Close() -- 销毁界面
 -- Win:GetConfig() / Win:SetConfig({ master = true, fps = 120 }) -- 读写带 ConfigKey 的控件值
 -- Win:GetTabBar() -- 获取选项卡栏实例
+-- Win:SetRPM(120) / Win:GetRPM() -- 动态改徽章数字 带弹跳与游标动画
+-- Win:SetRPMBadge({ Label = "SPD", Background = Color3.fromRGB(10, 40, 60), Min = 0, Max = 300 }) -- 运行时改徽章样式
+-- Win:SetRPMVisible(false) / Win:SetRPMVisible(true) -- 徽章收起与弹出
 
 Win:ShowNotify({
     Title = "Ready",
