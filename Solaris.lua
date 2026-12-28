@@ -497,7 +497,7 @@ function Solaris.CreateWindow(opts)
                     g.Visible = on
                     g.Position = UDim2.fromOffset(20, 152)
                     g.GroupTransparency = on and 0 or 1
-                    g._stroke.Transparency = on and 0 or 1
+                    tb._gauge._stroke.Transparency = on and 0 or 1
                 end
             end
             return
@@ -515,17 +515,17 @@ function Solaris.CreateWindow(opts)
                         g.Visible = true
                         g.Position = UDim2.fromOffset(10, 152)
                         g.GroupTransparency = 1
-                        g._stroke.Transparency = 1
+                        tb._gauge._stroke.Transparency = 1
                     end
-                    play(g, "_panelTw", g, 0.24, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
+                    play(tb._gauge._anim, "show", g, 0.24, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-                    play(g, "_panelStrokeTw", g._stroke, 0.24, { Transparency = 0 },
+                    play(tb._gauge._anim, "stroke", tb._gauge._stroke, 0.24, { Transparency = 0 },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                 elseif g.Visible then
                     local myTab = tb
-                    local tw = play(g, "_panelTw", g, 0.18, { GroupTransparency = 1, Position = UDim2.fromOffset(10, 152) },
+                    local tw = play(tb._gauge._anim, "show", g, 0.18, { GroupTransparency = 1, Position = UDim2.fromOffset(10, 152) },
                         Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-                    play(g, "_panelStrokeTw", g._stroke, 0.18, { Transparency = 1 },
+                    play(tb._gauge._anim, "stroke", tb._gauge._stroke, 0.18, { Transparency = 1 },
                         Enum.EasingStyle.Quad, Enum.EasingDirection.In)
                     tw.Completed:Connect(function()
                         local showNow = (self._tabs[activeTab] == myTab) and myTab._gaugeShown
@@ -564,7 +564,6 @@ function Solaris.CreateWindow(opts)
         corner(gauge, 16)
         local gStroke = stroke(gauge, C.Edge, 2, 0)
         gStroke.Transparency = 1
-        gauge._stroke = gStroke
         local lh = label(gauge, tostring(o.Title or "SYSTEM STATUS"), 11, C.Ink, true)
         lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(164, 18); lh.ZIndex = 3
         inst("Frame", gauge, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
@@ -608,7 +607,7 @@ function Solaris.CreateWindow(opts)
         lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 4
         refs.footer = lf
         local h = { _kind = "Gauge", Value = 60, Min = o.Min or 0, Max = o.Max or 100,
-            _tab = tab, _obj = gauge, Refs = refs, _stats = stats }
+            _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, Refs = refs, _stats = stats }
         function h:_paint(pct)
             local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
             for i = 1, GAUGE_N do
