@@ -778,49 +778,88 @@ function Solaris.CreateWindow(opts)
         end
     end
 
+    local function resolveStatColor(spec, pct)
+        if typeof(spec) == "Color3" then return spec end
+        if type(spec) == "function" then
+            local ok, c = pcall(spec, pct)
+            if ok and typeof(c) == "Color3" then return c end
+        elseif type(spec) == "table" then
+            local chosen = nil
+            for _, stop in ipairs(spec) do
+                if type(stop) == "table" and typeof(stop[2]) == "Color3" then
+                    chosen = stop[2]
+                    if pct <= (tonumber(stop[1]) or 1) then break end
+                end
+            end
+            if chosen then return chosen end
+        end
+        return C.Mint
+    end
+    local function sameCol(a, b)
+        return a ~= nil and b ~= nil and math.abs(a.R - b.R) < 0.002
+            and math.abs(a.G - b.G) < 0.002 and math.abs(a.B - b.B) < 0.002
+    end
+    local function statIndex(h, key)
+        local n = tonumber(key)
+        if n and h._stats[n] then return n end
+        if type(key) == "string" then
+            local q = string.lower(key)
+            for i = 1, 2 do
+                if string.lower(tostring(h._stats[i][1])) == q then return i end
+            end
+        end
+        return nil
+    end
+    local function applyOneStat(h, i, instant, base)
+        local ref = h.Refs.stats[i]
+        local entry = h._stats[i]
+        local pct = math.max(0, math.min(1, tonumber(entry[2]) or 0))
+        local col = resolveStatColor(entry[3], pct)
+        h._statCol[i] = col
+        ref.name.Text = tostring(entry[1])
+        if instant then
+            ref.fill.Size = UDim2.fromScale(pct, 1)
+            ref.fill.BackgroundColor3 = col
+            ref.sheen.Position = UDim2.fromOffset(-16, -4)
+            ref.sheen.BackgroundTransparency = 0.9
+            ref.tip.Size = UDim2.fromOffset(3, 6)
+            ref.tip.BackgroundTransparency = 0.45
+            ref.name.TextColor3 = C.Ink
+            return
+        end
+        local d = base or 0
+        play(h, "stat" .. i, ref.fill, 0.36, { Size = UDim2.fromScale(pct, 1) },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
+        if not sameCol(ref.fill.BackgroundColor3, col) then
+            play(h, "statCol" .. i, ref.fill, 0.30, { BackgroundColor3 = col },
+                Enum.EasingStyle.Quad, Enum.EasingDirection.Out, d)
+        end
+        ref.sheen.Position = UDim2.fromOffset(-16, -4)
+        ref.sheen.BackgroundTransparency = 0.4
+        play(h, "sheen" .. i, ref.sheen, 0.48, {
+            Position = UDim2.new(1, 10, 0, -4), BackgroundTransparency = 0.88,
+        }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, d + 0.10)
+        ref.tip.Size = UDim2.fromOffset(5, 6)
+        ref.tip.BackgroundTransparency = 0.2
+        play(h, "tip" .. i, ref.tip, 0.34, {
+            Size = UDim2.fromOffset(3, 6), BackgroundTransparency = 0.45,
+        }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, d + 0.08)
+        ref.name.TextColor3 = col
+        play(h, "statLbl" .. i, ref.name, 0.42, { TextColor3 = C.Ink },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d + 0.08)
+    end
     local function applyGaugeStats(h, t, instant, base)
         if type(t) ~= "table" then return end
         base = base or 0
         for i = 1, 2 do
             local d = t[i]
             if type(d) == "table" then
-                h._stats[i][1] = d[1] or h._stats[i][1]
-                h._stats[i][2] = d[2] or h._stats[i][2]
-                h._stats[i][3] = d[3] or h._stats[i][3]
+                if d[1] ~= nil then h._stats[i][1] = d[1] end
+                if d[2] ~= nil then h._stats[i][2] = d[2] end
+                if d[3] ~= nil then h._stats[i][3] = d[3]; h._statDefaults[i] = d[3] end
             end
         end
-        for i = 1, 2 do
-            local ref = h.Refs.stats[i]
-            local col = h._stats[i][3]
-            local pct = math.max(0, math.min(1, h._stats[i][2] or 0))
-            ref.name.Text = tostring(h._stats[i][1])
-            ref.fill.BackgroundColor3 = col
-            if instant then
-                ref.fill.Size = UDim2.fromScale(pct, 1)
-                ref.sheen.Position = UDim2.fromOffset(-16, -4)
-                ref.sheen.BackgroundTransparency = 0.9
-                ref.tip.Size = UDim2.fromOffset(3, 6)
-                ref.tip.BackgroundTransparency = 0.45
-                ref.name.TextColor3 = C.Ink
-            else
-                local d = base + (i - 1) * 0.05
-                play(h, "stat" .. i, ref.fill, 0.36, { Size = UDim2.fromScale(pct, 1) },
-                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
-                ref.sheen.Position = UDim2.fromOffset(-16, -4)
-                ref.sheen.BackgroundTransparency = 0.4
-                play(h, "sheen" .. i, ref.sheen, 0.48, {
-                    Position = UDim2.new(1, 10, 0, -4), BackgroundTransparency = 0.88,
-                }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, d + 0.10)
-                ref.tip.Size = UDim2.fromOffset(5, 6)
-                ref.tip.BackgroundTransparency = 0.2
-                play(h, "tip" .. i, ref.tip, 0.34, {
-                    Size = UDim2.fromOffset(3, 6), BackgroundTransparency = 0.45,
-                }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, d + 0.08)
-                ref.name.TextColor3 = col
-                play(h, "statLbl" .. i, ref.name, 0.42, { TextColor3 = C.Ink },
-                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d + 0.08)
-            end
-        end
+        for i = 1, 2 do applyOneStat(h, i, instant, base + (i - 1) * 0.05) end
     end
 
     local function makeGauge(tab, o)
@@ -884,7 +923,8 @@ function Solaris.CreateWindow(opts)
         refs.footer = lf
         local h = { _kind = "Gauge", Value = 60, Min = o.Min or 0, Max = o.Max or 100,
             _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, _tickAnim = {}, _lit = -1,
-            Refs = refs, _stats = stats }
+            Refs = refs, _stats = stats, _statDefaults = { stats[1][3], stats[2][3] },
+            _statCol = { resolveStatColor(stats[1][3], stats[1][2]), resolveStatColor(stats[2][3], stats[2][2]) } }
         function h:_paint(pct, instant)
             local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
             local prev = self._lit
@@ -931,9 +971,11 @@ function Solaris.CreateWindow(opts)
             for i = 1, 2 do
                 local ref = refs.stats[i]
                 local pct = math.max(0, math.min(1, self._stats[i][2] or 0))
-                local col = self._stats[i][3]
+                local col = resolveStatColor(self._stats[i][3], pct)
                 local d = delay + 0.05 + (i - 1) * 0.04
                 ref.fill.Size = UDim2.fromScale(0, 1)
+                ref.fill.BackgroundColor3 = col
+                self._statCol[i] = col
                 ref.name.TextColor3 = col
                 play(self, "introBar" .. i, ref.fill, 0.34, { Size = UDim2.fromScale(pct, 1) },
                     Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
@@ -971,6 +1013,38 @@ function Solaris.CreateWindow(opts)
         function h:SetLabel(s) refs.label.Text = tostring(s) end
         function h:SetFooter(s) refs.footer.Text = tostring(s) end
         function h:SetStats(t, instant) applyGaugeStats(self, t, instant) end
+        function h:GetStat(key)
+            local i = statIndex(self, key)
+            if not i then return nil end
+            return { name = self._stats[i][1], ratio = self._stats[i][2], color = self._statCol[i] }
+        end
+        function h:SetStat(key, value, color, instant)
+            local i = statIndex(self, key)
+            if not i then return nil end
+            if value ~= nil then self._stats[i][2] = value end
+            if color ~= nil then self._stats[i][3] = color end
+            applyOneStat(self, i, instant)
+            return self:GetStat(i)
+        end
+        function h:SetStatColor(key, color, instant)
+            local i = statIndex(self, key)
+            if not i then return nil end
+            self._stats[i][3] = (color == nil) and self._statDefaults[i] or color
+            if color == nil then
+                local pct = math.max(0, math.min(1, tonumber(self._stats[i][2]) or 0))
+                local col = resolveStatColor(self._stats[i][3], pct)
+                self._statCol[i] = col
+                if instant then
+                    self.Refs.stats[i].fill.BackgroundColor3 = col
+                else
+                    play(self, "statCol" .. i, self.Refs.stats[i].fill, 0.30,
+                        { BackgroundColor3 = col }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                end
+            else
+                applyOneStat(self, i, instant)
+            end
+            return self:GetStat(i)
+        end
         function h:SetRange(mn, mx)
             if mn ~= nil then self.Min = mn end
             if mx ~= nil then self.Max = mx end
