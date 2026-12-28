@@ -250,8 +250,8 @@ function Solaris.CreateWindow(opts)
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
     bi.Position = UDim2.fromOffset(14, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = Z_OFFSET + 3
     bi.TextTransparency = 1
-    local badge, badgeStroke, b78, brpm, badgeDot, badgePulse, badgePulseStroke, badgePulseScale, badgeNumScale, badgeScale
-        = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    local badge, badgeStroke, b78, brpm, badgePulse, badgePulseStroke, badgeNumScale, badgeScale
+        = nil, nil, nil, nil, nil, nil, nil, nil
     local badgeD, badgeX, badgeBaseY, badgeMin, badgeMax, badgeNum = 60, W - 82, 11, 0, 100, "78"
     if opts.ShowRPM ~= false then
         local bOpts = {}
@@ -264,64 +264,45 @@ function Solaris.CreateWindow(opts)
         if bOpts.Show == false or bOpts.Enabled == false then bOpts = nil end
         if bOpts then
             badgeD = math.max(24, tonumber(bOpts.Size) or 60)
-            badgeX = tonumber(bOpts.X) or (W - badgeD - 22)
-            badgeBaseY = tonumber(bOpts.Y) or 11
+            badgeX = W - badgeD - 22
+            badgeBaseY = 41 - badgeD / 2
             badgeMin = tonumber(bOpts.Min) or 0
             badgeMax = tonumber(bOpts.Max) or 100
             if badgeMax <= badgeMin then badgeMax = badgeMin + 1 end
             if type(opts.RPM) ~= "table" and opts.RPM ~= nil then badgeNum = opts.RPM end
             if bOpts.Number ~= nil then badgeNum = bOpts.Number end
-            local numSize = tonumber(bOpts.NumberSize) or math.max(10, math.floor(22 * badgeD / 60 + 0.5))
-            local lblSize = tonumber(bOpts.LabelSize) or math.max(7, math.floor(9 * badgeD / 60 + 0.5))
-            local dotCol = bOpts.DotColor or C.Sun
+            local numSize = math.max(10, math.floor(22 * badgeD / 60 + 0.5))
+            local lblSize = math.max(7, math.floor(9 * badgeD / 60 + 0.5))
             badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(badgeD, badgeD),
-                Position = UDim2.fromOffset(badgeX, badgeBaseY - 10), BackgroundColor3 = bOpts.Background or C.Paper,
+                Position = UDim2.fromOffset(badgeX, badgeBaseY - 10), BackgroundColor3 = C.Paper,
                 BorderSizePixel = 0, ZIndex = 3 })
             corner(badge, math.floor(badgeD / 2 + 0.5))
-            badgeStroke = stroke(badge, bOpts.Border or C.Ink, tonumber(bOpts.BorderWidth) or 2, 1)
+            badgeStroke = stroke(badge, C.Ink, 2, 1)
             badgeScale = inst("UIScale", badge, { Scale = 1 })
-            badgePulse = inst("Frame", badge, { Name = "RPMPulse", Size = UDim2.new(1, 0, 1, 0),
+            badgePulse = inst("Frame", badge, { Name = "RPMPulse", Size = UDim2.fromOffset(badgeD, badgeD),
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
                 BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4 })
-            corner(badgePulse, math.floor(badgeD / 2 + 0.5))
-            badgePulseStroke = stroke(badgePulse, dotCol, 1.5, 1)
-            badgePulseScale = inst("UIScale", badgePulse, { Scale = 1 })
-            b78 = label(badge, tostring(badgeNum), numSize, bOpts.NumberColor or C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+            inst("UICorner", badgePulse, { CornerRadius = UDim.new(0.5, 0) })
+            badgePulseStroke = stroke(badgePulse, C.Sun, 1.5, 1)
+            b78 = label(badge, tostring(badgeNum), numSize, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
             b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0.5, 0, 0.40, 0)
             b78.AnchorPoint = Vector2.new(0.5, 0.5); b78.ZIndex = Z_OFFSET + 5
             b78.TextTransparency = 1
             badgeNumScale = inst("UIScale", b78, { Scale = 1 })
-            if bOpts.LabelVisible ~= false then
-                brpm = label(badge, tostring(bOpts.Label or "RPM"), lblSize, bOpts.LabelColor or C.Rose, true, Enum.TextXAlignment.Center)
-                brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = Z_OFFSET + 5
-                brpm.TextTransparency = 1
-            end
-            badgeDot = inst("Frame", badge, { Name = "RPMDot", Size = UDim2.fromOffset(5, 5),
-                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(badgeD / 2, 1),
-                BackgroundColor3 = dotCol, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 })
-            corner(badgeDot, 3)
+            brpm = label(badge, tostring(bOpts.Label or "RPM"), lblSize, C.Rose, true, Enum.TextXAlignment.Center)
+            brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = Z_OFFSET + 5
+            brpm.TextTransparency = 1
         end
     end
-    local function badgeDotPos(v)
+    local function badgeRatio(v)
         local n = tonumber(v)
-        if not n then return nil end
-        local r = math.max(0, math.min(1, (n - badgeMin) / math.max(0.0001, badgeMax - badgeMin)))
-        local ang = math.rad(-135 + r * 270)
-        local rad = badgeD / 2 - 1
-        return UDim2.fromOffset(badgeD / 2 + math.sin(ang) * rad, badgeD / 2 - math.cos(ang) * rad)
+        if not n then return 0 end
+        return math.max(0, math.min(1, (n - badgeMin) / math.max(0.0001, badgeMax - badgeMin)))
     end
-    local function syncBadgeNumber(v, instant)
+    local function syncBadgeNumber(v)
         badgeNum = v
         if not badge then return end
         b78.Text = tostring(v)
-        local pos = badgeDotPos(v)
-        if pos then
-            badgeDot.Visible = true
-            if instant then badgeDot.Position = pos
-            else play(self, "_rpmDotTw", badgeDot, 0.34, { Position = pos },
-                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out) end
-        else
-            badgeDot.Visible = false
-        end
     end
     local function pulseBadge()
         if not badge or not badge.Visible then return end
@@ -329,14 +310,16 @@ function Solaris.CreateWindow(opts)
             Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         play(self, "_rpmNumSettle", badgeNumScale, 0.34, { Scale = 1 },
             Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.09)
-        badgePulseScale.Scale = 0.94
+        local reach = 1.14 + badgeRatio(badgeNum) * 0.24
+        local d0 = badgeD * 0.90
+        badgePulse.Size = UDim2.fromOffset(d0, d0)
         badgePulseStroke.Transparency = 0.05
-        play(self, "_rpmPulseScale", badgePulseScale, 0.44, { Scale = 1.26 },
+        play(self, "_rpmPulseSize", badgePulse, 0.46, { Size = UDim2.fromOffset(badgeD * reach, badgeD * reach) },
             Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-        play(self, "_rpmPulseStroke", badgePulseStroke, 0.44, { Transparency = 1 },
+        play(self, "_rpmPulseStroke", badgePulseStroke, 0.46, { Transparency = 1 },
             Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
     end
-    if badge then syncBadgeNumber(badgeNum, true) end
+    if badge then syncBadgeNumber(badgeNum) end
 
     inst("Frame", banner, { Size = UDim2.fromOffset(1, 62), Position = UDim2.fromOffset(494, 10),
         BackgroundColor3 = C.Ink, BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 3 })
@@ -479,7 +462,7 @@ function Solaris.CreateWindow(opts)
     function self:SetRPM(v, instant)
         if type(v) == "table" then self:SetRPMBadge(v); return end
         if not badge or v == nil then return end
-        syncBadgeNumber(v, instant)
+        syncBadgeNumber(v)
         if not instant then pulseBadge() end
     end
     function self:SetRPMVisible(b)
@@ -505,23 +488,12 @@ function Solaris.CreateWindow(opts)
         if t.Max ~= nil then badgeMax = tonumber(t.Max) or badgeMax end
         if badgeMax <= badgeMin then badgeMax = badgeMin + 1 end
         if t.Label ~= nil and brpm then brpm.Text = tostring(t.Label) end
-        if t.Background ~= nil then badge.BackgroundColor3 = t.Background end
-        if t.Border ~= nil then badgeStroke.Color = t.Border end
-        if t.BorderWidth ~= nil then badgeStroke.Thickness = tonumber(t.BorderWidth) or badgeStroke.Thickness end
-        if t.NumberColor ~= nil then b78.TextColor3 = t.NumberColor end
-        if t.LabelColor ~= nil and brpm then brpm.TextColor3 = t.LabelColor end
-        if t.DotColor ~= nil then
-            badgeDot.BackgroundColor3 = t.DotColor
-            badgePulseStroke.Color = t.DotColor
-        end
-        if t.NumberSize ~= nil then b78.TextSize = tonumber(t.NumberSize) or b78.TextSize end
-        if t.LabelSize ~= nil and brpm then brpm.TextSize = tonumber(t.LabelSize) or brpm.TextSize end
         if t.Show ~= nil or t.Enabled ~= nil then
             local sv = t.Show
             if sv == nil then sv = t.Enabled end
             self:SetRPMVisible(sv)
         end
-        if t.Number ~= nil then self:SetRPM(t.Number) else syncBadgeNumber(badgeNum, true) end
+        if t.Number ~= nil then self:SetRPM(t.Number) else syncBadgeNumber(badgeNum) end
     end
 
     closeBtn.MouseButton1Click:Connect(function() self:Close() end)
@@ -578,6 +550,29 @@ function Solaris.CreateWindow(opts)
     local TAB_MAX = 600
 
     local updatePanel = nil
+    local pillSheen = nil
+
+    local function enterRow(row, delay, dur)
+        delay = delay or 0.05
+        dur = dur or 0.24
+        local c = row._card
+        c.GroupTransparency = 1
+        setRowStrokes(row, 1)
+        if row._scale then row._scale.Scale = 0.972 end
+        if row._accent then row._accent.Size = UDim2.fromOffset(row._accentW, 0) end
+        play(row, "_fadeTw", c, dur, { GroupTransparency = 0 },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, delay)
+        if row._scale then
+            play(row, "_riseTw", row._scale, dur + 0.12, { Scale = 1 },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out, delay)
+        end
+        if row._accent then
+            play(row, "_spineTw", row._accent, dur + 0.10,
+                { Size = UDim2.fromOffset(row._accentW, row._accentH) },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out, delay + 0.02)
+        end
+        tweenRowStrokes(row, dur, delay, true)
+    end
 
     local function selectTab(idx)
         if idx == activeTab or not self._pages[idx] then return end
@@ -588,13 +583,33 @@ function Solaris.CreateWindow(opts)
         body.CanvasSize = UDim2.new(0, 0, 0, ph)
         local px = TAB_PAD + (idx - 1) * (TAB_W + TAB_GAP)
         if pill and tabBtns[idx] then
-            play(tabAnim, "pill", pill, 0.24, { Position = UDim2.fromOffset(px, 4) },
-                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+            local dist = math.abs(px - pill.Position.X.Offset)
+            local stretch = math.min(30, 8 + dist * 0.13)
+            play(tabAnim, "pill", pill, 0.32, { Position = UDim2.fromOffset(px, 4) },
+                Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            pill.Size = UDim2.fromOffset(TAB_W, 30)
+            play(tabAnim, "pillStretch", pill, 0.11, { Size = UDim2.fromOffset(TAB_W + stretch, 30) },
+                Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            play(tabAnim, "pillSettle", pill, 0.30, { Size = UDim2.fromOffset(TAB_W, 30) },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.11)
+            if pillSheen then
+                pillSheen.Position = UDim2.fromOffset(-24, -8)
+                pillSheen.BackgroundTransparency = 0.58
+                play(tabAnim, "pillSheen", pillSheen, 0.42, {
+                    Position = UDim2.fromOffset(TAB_W + stretch + 10, -8), BackgroundTransparency = 0.94,
+                }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.02)
+            end
             for i, b in pairs(tabBtns) do
                 local target = (i == idx) and C.Paper or C.Ink
                 if b.txt.TextColor3 ~= target then
                     play(b, "col", b.txt, 0.18, { TextColor3 = target })
                 end
+            end
+            local curBtn = tabBtns[idx]
+            if curBtn and curBtn.scale then
+                curBtn.scale.Scale = 0.90
+                play(curBtn, "labelPop", curBtn.scale, 0.34, { Scale = 1 },
+                    Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.02)
             end
             if tabbar and tabbar.ClassName == "ScrollingFrame" then
                 local cw = tabbar.CanvasSize.X.Offset or 0
@@ -610,12 +625,7 @@ function Solaris.CreateWindow(opts)
         if updatePanel then updatePanel(false) end
         for _, row in ipairs(self._rowsList) do
             if row._tabIdx == idx and row._card.Visible then
-                local c = row._card
-                c.GroupTransparency = 1
-                setRowStrokes(row, 1)
-                play(row, "_fadeTw", c, 0.24, { GroupTransparency = 0 },
-                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.16, k * 0.025)
-                tweenRowStrokes(row, 0.24, 0.16 + k * 0.025, true)
+                enterRow(row, 0.075 + k * 0.032, 0.26)
                 k = k + 1
             end
         end
@@ -652,17 +662,21 @@ function Solaris.CreateWindow(opts)
         end
         corner(tabbar, 19); stroke(tabbar, C.Edge, 1, 0)
         local active = math.min(activeTab, n)
-        pill = inst("Frame", tabbar, { Name = "Pill", Size = UDim2.fromOffset(TAB_W, 30),
+        pill = inst("CanvasGroup", tabbar, { Name = "Pill", Size = UDim2.fromOffset(TAB_W, 30),
             Position = UDim2.fromOffset(TAB_PAD + (active - 1) * (TAB_W + TAB_GAP), 4),
             BackgroundColor3 = C.Sun, BorderSizePixel = 0, ZIndex = 3 })
         corner(pill, 15); grad(pill, C.Sun, C.Rose, 0); stroke(pill, C.Ink, 1, 0.15)
+        pillSheen = inst("Frame", pill, { Name = "PillSheen", Size = UDim2.fromOffset(12, 46),
+            Position = UDim2.fromOffset(-24, -8), Rotation = 18, BackgroundColor3 = C.Paper,
+            BackgroundTransparency = 0.94, BorderSizePixel = 0, ZIndex = 4 })
         for i, tn in ipairs(tabNames) do
             local btn = inst("TextButton", tabbar, { Name = "Tab" .. i, Size = UDim2.fromOffset(TAB_W, 30),
                 Position = UDim2.fromOffset(TAB_PAD + (i - 1) * (TAB_W + TAB_GAP), 4),
                 BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 6 })
             local tt = label(btn, tn, 11, i == active and C.Paper or C.Ink, true, Enum.TextXAlignment.Center)
             tt.Size = UDim2.new(1, 0, 1, 0); tt.ZIndex = Z_OFFSET + 5
-            tabBtns[i] = { btn = btn, txt = tt }
+            local tsc = inst("UIScale", tt, { Scale = 1 })
+            tabBtns[i] = { btn = btn, txt = tt, scale = tsc }
             btn.MouseButton1Click:Connect(function() selectTab(i) end)
         end
     end
@@ -710,43 +724,49 @@ function Solaris.CreateWindow(opts)
         end
         if hasPanel then
             if panelMode ~= "narrow" then
-                play(layoutAnim, "bodyPos", body, 0.16, { Position = UDim2.fromOffset(bx, 152) },
-                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-                play(layoutAnim, "bodySize", body, 0.16, { Size = UDim2.fromOffset(bw, 310) },
-                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                play(layoutAnim, "bodyPos", body, 0.14, { Position = UDim2.fromOffset(bx, 152) },
+                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                play(layoutAnim, "bodySize", body, 0.14, { Size = UDim2.fromOffset(bw, 310) },
+                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             end
             panelMode = "narrow"
         else
             if panelMode == "narrow" then
-                play(layoutAnim, "bodyPos", body, 0.24, { Position = UDim2.fromOffset(bx, 152) },
-                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0.08)
-                play(layoutAnim, "bodySize", body, 0.24, { Size = UDim2.fromOffset(bw, 310) },
-                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0.08)
+                play(layoutAnim, "bodyPos", body, 0.26, { Position = UDim2.fromOffset(bx, 152) },
+                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0.05)
+                play(layoutAnim, "bodySize", body, 0.26, { Size = UDim2.fromOffset(bw, 310) },
+                    Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0.05)
             end
             panelMode = "wide"
         end
-        local inDelay = leaving and 0.08 or 0.03
+        local inDelay = leaving and 0.07 or 0.015
         for _, tb in ipairs(self._tabs) do
             local h = tb._gauge
             local g = h and h._obj
             if g then
                 if g == curG then
-                    if not g.Visible or g.GroupTransparency > 0.999 then
+                    local fresh = (not g.Visible) or g.GroupTransparency > 0.999
+                    if fresh then
                         g.Visible = true
-                        g.Position = UDim2.fromOffset(-18, 152)
+                        g.Position = UDim2.fromOffset(-16, 152)
                         g.GroupTransparency = 1
                         h._stroke.Transparency = 1
                     end
-                    play(h._anim, "show", g, 0.26, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
+                    play(h._anim, "show", g, 0.28, { Position = UDim2.fromOffset(20, 152) },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, inDelay)
+                    play(h._anim, "fade", g, 0.15, { GroupTransparency = 0 },
+                        Enum.EasingStyle.Quart, Enum.EasingDirection.Out, inDelay + 0.025)
                     play(h._anim, "stroke", h._stroke, 0.26, { Transparency = 0 },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, inDelay)
+                    if fresh and h._intro then h:_intro(inDelay + 0.05) end
                 elseif g.Visible then
                     local myH = h
-                    local tw = play(h._anim, "show", g, 0.16, { GroupTransparency = 1, Position = UDim2.fromOffset(-6, 152) },
-                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    local tw = play(h._anim, "show", g, 0.16, { Position = UDim2.fromOffset(-12, 152) },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                    play(h._anim, "fade", g, 0.16, { GroupTransparency = 1 },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                     play(h._anim, "stroke", h._stroke, 0.16, { Transparency = 1 },
-                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                     tw.Completed:Connect(function()
                         local showNow = false
                         local nowTab = self._tabs[activeTab]
@@ -758,8 +778,9 @@ function Solaris.CreateWindow(opts)
         end
     end
 
-    local function applyGaugeStats(h, t, instant)
+    local function applyGaugeStats(h, t, instant, base)
         if type(t) ~= "table" then return end
+        base = base or 0
         for i = 1, 2 do
             local d = t[i]
             if type(d) == "table" then
@@ -782,7 +803,7 @@ function Solaris.CreateWindow(opts)
                 ref.tip.BackgroundTransparency = 0.45
                 ref.name.TextColor3 = C.Ink
             else
-                local d = (i - 1) * 0.05
+                local d = base + (i - 1) * 0.05
                 play(h, "stat" .. i, ref.fill, 0.36, { Size = UDim2.fromScale(pct, 1) },
                     Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
                 ref.sheen.Position = UDim2.fromOffset(-16, -4)
@@ -895,6 +916,36 @@ function Solaris.CreateWindow(opts)
             end
             self._lit = active
         end
+        function h:_intro(delay)
+            delay = delay or 0
+            local active = math.max(0, math.min(GAUGE_N, self._lit < 0 and 0 or self._lit))
+            for i = 1, active do
+                local tk = ticks[i]
+                tk.Size = UDim2.fromOffset(2, 5)
+                play(self._tickAnim, i, tk, 0.30, { Size = UDim2.fromOffset(4, 10) },
+                    Enum.EasingStyle.Back, Enum.EasingDirection.Out, delay + 0.03 + i * 0.006)
+            end
+            gvScale.Scale = 0.78
+            play(self, "_introNum", gvScale, 0.36, { Scale = 1 },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out, delay + 0.08)
+            for i = 1, 2 do
+                local ref = refs.stats[i]
+                local pct = math.max(0, math.min(1, self._stats[i][2] or 0))
+                local col = self._stats[i][3]
+                local d = delay + 0.05 + (i - 1) * 0.04
+                ref.fill.Size = UDim2.fromScale(0, 1)
+                ref.name.TextColor3 = col
+                play(self, "introBar" .. i, ref.fill, 0.34, { Size = UDim2.fromScale(pct, 1) },
+                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
+                play(self, "introLbl" .. i, ref.name, 0.34, { TextColor3 = C.Ink },
+                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d + 0.05)
+                ref.tip.Size = UDim2.fromOffset(5, 6)
+                ref.tip.BackgroundTransparency = 0.2
+                play(self, "introTip" .. i, ref.tip, 0.30, {
+                    Size = UDim2.fromOffset(3, 6), BackgroundTransparency = 0.45,
+                }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, d + 0.04)
+            end
+        end
         function h:SetValue(v, instant)
             local n = tonumber(v)
             if n == nil then n = self.Value end
@@ -1006,7 +1057,9 @@ function Solaris.CreateWindow(opts)
             BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
         corner(accent, 2); grad(accent, accentFrom, accentTo, 90)
         local obj = { Value = o.Default, _kind = kind, _cb = o.Callback, _configKey = o.ConfigKey,
-            _card = card, _stroke = cardStroke, _tabIdx = tabIdx, _userVisible = o.Visible ~= false }
+            _card = card, _stroke = cardStroke, _tabIdx = tabIdx, _userVisible = o.Visible ~= false,
+            _accent = accent, _accentW = accentW, _accentH = rowh + 10,
+            _scale = inst("UIScale", card, { Scale = 1 }) }
         local tx = label(card, o.Title or kind, 14, C.Ink, true)
         tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(230, 20); tx.ZIndex = Z_OFFSET + 3
         local sub = label(card, o.Info or o.Desc or "Solaris module", 10, C.Muted, false)
@@ -1571,18 +1624,11 @@ function Solaris.CreateWindow(opts)
             play(self, "_openBadgeTxt2Tw", brpm, 0.28, { TextTransparency = 0 },
                 Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.16)
         end
-        play(self, "_openBadgeDotTw", badgeDot, 0.30, { BackgroundTransparency = 0 },
-            Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.16)
     end
     local entryK = 0
     for _, row in ipairs(self._rowsList) do
         if row._tabIdx == activeTab and row._card.Visible then
-            local c = row._card
-            c.GroupTransparency = 1
-            setRowStrokes(row, 1)
-            play(row, "_fadeTw", c, 0.20, { GroupTransparency = 0 },
-                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.05, entryK * 0.018)
-            tweenRowStrokes(row, 0.20, 0.05 + entryK * 0.018, true)
+            enterRow(row, 0.05 + entryK * 0.022, 0.22)
             entryK = entryK + 1
         end
     end
