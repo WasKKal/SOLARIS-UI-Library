@@ -819,10 +819,14 @@ function Solaris.CreateWindow(opts)
             local fill = inst("Frame", track, { Size = UDim2.fromScale(0, 1),
                 BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 4 })
             corner(fill, 4); grad(fill, accentFrom, accentTo, 0)
-            local knob = inst("Frame", track, { Name = "Knob", Size = UDim2.fromOffset(14, 14),
+            local knob = inst("Frame", track, { Name = "Knob", Size = UDim2.fromOffset(6, 18),
                 Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5),
-                BackgroundColor3 = accentTo, BorderSizePixel = 0, ZIndex = 6 })
-            corner(knob, 7); stroke(knob, C.Card, 2, 0)
+                BackgroundColor3 = C.Ink, BorderSizePixel = 0, ZIndex = 6 })
+            corner(knob, 3)
+            local knobGrip = inst("Frame", knob, { Name = "KnobGrip", Size = UDim2.fromOffset(2, 8),
+                Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 7 })
+            corner(knobGrip, 1)
             local valTx = inst("TextLabel", card, { Size = UDim2.fromOffset(60, 20), Position = UDim2.new(1, -70, 0, 4),
                 BackgroundTransparency = 1, Text = tostring(curV), TextSize = 14, Font = FONT_D,
                 TextColor3 = accentTo, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
@@ -869,6 +873,8 @@ function Solaris.CreateWindow(opts)
             hit.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                     dragging = true
+                    play(obj, "_knobSizeTw", knob, 0.12, { Size = UDim2.fromOffset(8, 20) },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                     pick(input)
                 end
             end)
@@ -880,7 +886,11 @@ function Solaris.CreateWindow(opts)
             end)
             uis.InputEnded:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                    dragging = false
+                    if dragging then
+                        dragging = false
+                        play(obj, "_knobSizeTw", knob, 0.2, { Size = UDim2.fromOffset(6, 18) },
+                            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                    end
                 end
             end)
         elseif kind == "Dropdown" then
