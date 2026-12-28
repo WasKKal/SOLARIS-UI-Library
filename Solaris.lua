@@ -17,9 +17,16 @@ local FONT = Enum.Font.Gotham
 local FONT_B = Enum.Font.GothamBold
 local FONT_D = Enum.Font.GothamBlack
 
+local Z_OFFSET = 1000000
+
 local function inst(cls, parent, props)
     local o = Instance.new(cls)
-    if props then for k, v in pairs(props) do o[k] = v end end
+    if props then
+        if Z_OFFSET ~= 0 and o:IsA("GuiObject") then
+            props.ZIndex = (props.ZIndex or 1) + Z_OFFSET
+        end
+        for k, v in pairs(props) do o[k] = v end
+    end
     if parent then o.Parent = parent end
     return o
 end
@@ -91,21 +98,22 @@ local function resolveHolder()
         return nil
     end
     local h = try(function()
-        local lp = game:GetService("Players").LocalPlayer
-        if not lp then return nil end
-        if lp.PlayerGui then return lp.PlayerGui end
+        if type(gethui) == "function" then return gethui() end
         return nil
     end)
     if not h then h = try(function()
+        if type(get_hidden_gui) == "function" then return get_hidden_gui() end
+        return nil
+    end) end
+    if not h then h = try(function()
         local lp = game:GetService("Players").LocalPlayer
         if not lp then return nil end
+        if lp.PlayerGui then return lp.PlayerGui end
         if lp.FindFirstChild then local pg = lp:FindFirstChild("PlayerGui"); if pg then return pg end end
         if lp.WaitForChild then return lp:WaitForChild("PlayerGui", 2) end
         return nil
     end) end
     if h then return h end
-    if type(gethui) == "function" then h = try(gethui); if h then return h end end
-    if type(get_hidden_gui) == "function" then h = try(get_hidden_gui); if h then return h end end
     h = try(function() return game:GetService("CoreGui") end); if h then return h end
     return nil
 end
@@ -196,7 +204,7 @@ function Solaris.CreateWindow(opts)
     end
 
     local gui = inst("ScreenGui", nil, { Name = "SolarisUI", ResetOnSpawn = false,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10 })
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 10 + Z_OFFSET })
     local holder = resolveHolder()
     if holder then gui.Parent = holder end
     self.gui = gui
@@ -237,23 +245,98 @@ function Solaris.CreateWindow(opts)
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
     local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
-    bt.Position = UDim2.fromOffset(12, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
+    bt.Position = UDim2.fromOffset(12, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = Z_OFFSET + 3
     bt.TextTransparency = 1
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
-    bi.Position = UDim2.fromOffset(14, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
+    bi.Position = UDim2.fromOffset(14, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = Z_OFFSET + 3
     bi.TextTransparency = 1
-    local badge, badgeStroke, b78, brpm = nil, nil, nil, nil
+    local badge, badgeStroke, b78, brpm, badgeDot, badgePulse, badgePulseStroke, badgePulseScale, badgeNumScale, badgeScale
+        = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    local badgeD, badgeX, badgeBaseY, badgeMin, badgeMax, badgeNum = 60, W - 82, 11, 0, 100, "78"
     if opts.ShowRPM ~= false then
-        badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(558, 1),
-            BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
-        corner(badge, 30); badgeStroke = stroke(badge, C.Ink, 2, 1)
-        b78 = label(badge, opts.RPM or "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
-        b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 9); b78.ZIndex = 4
-        b78.TextTransparency = 1
-        brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
-        brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = 4
-        brpm.TextTransparency = 1
+        local bOpts = {}
+        if type(opts.RPM) == "table" then
+            for k, v in pairs(opts.RPM) do bOpts[k] = v end
+        end
+        if type(opts.RPMBadge) == "table" then
+            for k, v in pairs(opts.RPMBadge) do bOpts[k] = v end
+        end
+        if bOpts.Show == false or bOpts.Enabled == false then bOpts = nil end
+        if bOpts then
+            badgeD = math.max(24, tonumber(bOpts.Size) or 60)
+            badgeX = tonumber(bOpts.X) or (W - badgeD - 22)
+            badgeBaseY = tonumber(bOpts.Y) or 11
+            badgeMin = tonumber(bOpts.Min) or 0
+            badgeMax = tonumber(bOpts.Max) or 100
+            if badgeMax <= badgeMin then badgeMax = badgeMin + 1 end
+            if type(opts.RPM) ~= "table" and opts.RPM ~= nil then badgeNum = opts.RPM end
+            if bOpts.Number ~= nil then badgeNum = bOpts.Number end
+            local numSize = tonumber(bOpts.NumberSize) or math.max(10, math.floor(22 * badgeD / 60 + 0.5))
+            local lblSize = tonumber(bOpts.LabelSize) or math.max(7, math.floor(9 * badgeD / 60 + 0.5))
+            local dotCol = bOpts.DotColor or C.Sun
+            badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(badgeD, badgeD),
+                Position = UDim2.fromOffset(badgeX, badgeBaseY - 10), BackgroundColor3 = bOpts.Background or C.Paper,
+                BorderSizePixel = 0, ZIndex = 3 })
+            corner(badge, math.floor(badgeD / 2 + 0.5))
+            badgeStroke = stroke(badge, bOpts.Border or C.Ink, tonumber(bOpts.BorderWidth) or 2, 1)
+            badgeScale = inst("UIScale", badge, { Scale = 1 })
+            badgePulse = inst("Frame", badge, { Name = "RPMPulse", Size = UDim2.new(1, 0, 1, 0),
+                BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4 })
+            corner(badgePulse, math.floor(badgeD / 2 + 0.5))
+            badgePulseStroke = stroke(badgePulse, dotCol, 1.5, 1)
+            badgePulseScale = inst("UIScale", badgePulse, { Scale = 1 })
+            b78 = label(badge, tostring(badgeNum), numSize, bOpts.NumberColor or C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+            b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0.5, 0, 0.40, 0)
+            b78.AnchorPoint = Vector2.new(0.5, 0.5); b78.ZIndex = Z_OFFSET + 5
+            b78.TextTransparency = 1
+            badgeNumScale = inst("UIScale", b78, { Scale = 1 })
+            if bOpts.LabelVisible ~= false then
+                brpm = label(badge, tostring(bOpts.Label or "RPM"), lblSize, bOpts.LabelColor or C.Rose, true, Enum.TextXAlignment.Center)
+                brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = Z_OFFSET + 5
+                brpm.TextTransparency = 1
+            end
+            badgeDot = inst("Frame", badge, { Name = "RPMDot", Size = UDim2.fromOffset(5, 5),
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(badgeD / 2, 1),
+                BackgroundColor3 = dotCol, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 })
+            corner(badgeDot, 3)
+        end
     end
+    local function badgeDotPos(v)
+        local n = tonumber(v)
+        if not n then return nil end
+        local r = math.max(0, math.min(1, (n - badgeMin) / math.max(0.0001, badgeMax - badgeMin)))
+        local ang = math.rad(-135 + r * 270)
+        local rad = badgeD / 2 - 1
+        return UDim2.fromOffset(badgeD / 2 + math.sin(ang) * rad, badgeD / 2 - math.cos(ang) * rad)
+    end
+    local function syncBadgeNumber(v, instant)
+        badgeNum = v
+        if not badge then return end
+        b78.Text = tostring(v)
+        local pos = badgeDotPos(v)
+        if pos then
+            badgeDot.Visible = true
+            if instant then badgeDot.Position = pos
+            else play(self, "_rpmDotTw", badgeDot, 0.34, { Position = pos },
+                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out) end
+        else
+            badgeDot.Visible = false
+        end
+    end
+    local function pulseBadge()
+        if not badge or not badge.Visible then return end
+        play(self, "_rpmNumPop", badgeNumScale, 0.09, { Scale = 1.16 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        play(self, "_rpmNumSettle", badgeNumScale, 0.34, { Scale = 1 },
+            Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.09)
+        badgePulseScale.Scale = 0.94
+        badgePulseStroke.Transparency = 0.05
+        play(self, "_rpmPulseScale", badgePulseScale, 0.44, { Scale = 1.26 },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        play(self, "_rpmPulseStroke", badgePulseStroke, 0.44, { Transparency = 1 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    end
+    if badge then syncBadgeNumber(badgeNum, true) end
 
     inst("Frame", banner, { Size = UDim2.fromOffset(1, 62), Position = UDim2.fromOffset(494, 10),
         BackgroundColor3 = C.Ink, BackgroundTransparency = 0.22, BorderSizePixel = 0, ZIndex = 3 })
@@ -276,13 +359,13 @@ function Solaris.CreateWindow(opts)
     end
     local closeBtn, closeSh = ctrlButton(11, C.Ink, C.Paper, "Close")
     local closeX = label(closeBtn, "×", 13, C.Paper, true, Enum.TextXAlignment.Center, FONT_B)
-    closeX.Size = UDim2.new(1, 0, 1, 0); closeX.Position = UDim2.fromOffset(0, -1); closeX.ZIndex = 5
+    closeX.Size = UDim2.new(1, 0, 1, 0); closeX.Position = UDim2.fromOffset(0, -1); closeX.ZIndex = Z_OFFSET + 5
     local hideBtn, hideSh = ctrlButton(32, C.Paper, C.Ink, "Hide")
     ctrlBar(hideBtn, 8, 0, C.Ink, 5)
     local scaleBtn, scaleSh = ctrlButton(53, C.Paper, C.Ink, "Scale")
     local scaleTx = label(scaleBtn, tostring(math.floor(baseScale * 100 + 0.5)), 7, C.Ink, true,
         Enum.TextXAlignment.Center, FONT_D)
-    scaleTx.Size = UDim2.new(1, 0, 1, 0); scaleTx.Position = UDim2.fromOffset(0, -0.5); scaleTx.ZIndex = 5
+    scaleTx.Size = UDim2.new(1, 0, 1, 0); scaleTx.Position = UDim2.fromOffset(0, -0.5); scaleTx.ZIndex = Z_OFFSET + 5
 
     local scaleSteps = { baseScale, baseScale * 0.85, baseScale * 0.7 }
     local scaleIdx = 1
@@ -391,6 +474,55 @@ function Solaris.CreateWindow(opts)
     end
     function self:SetTitle(s) bt.Text = tostring(s) end
     function self:SetInfo(s) bi.Text = tostring(s) end
+    local badgeShown = badge ~= nil
+    function self:GetRPM() return badgeNum end
+    function self:SetRPM(v, instant)
+        if type(v) == "table" then self:SetRPMBadge(v); return end
+        if not badge or v == nil then return end
+        syncBadgeNumber(v, instant)
+        if not instant then pulseBadge() end
+    end
+    function self:SetRPMVisible(b)
+        if not badge then return end
+        b = b and true or false
+        badgeShown = b
+        if b then
+            badge.Visible = true
+            badgeScale.Scale = 0.4
+            play(self, "_rpmVisScale", badgeScale, 0.32, { Scale = 1 },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        else
+            local tw = play(self, "_rpmVisScale", badgeScale, 0.16, { Scale = 0.4 },
+                Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            tw.Completed:Connect(function()
+                if not badgeShown then badge.Visible = false end
+            end)
+        end
+    end
+    function self:SetRPMBadge(t)
+        if not badge or type(t) ~= "table" then return end
+        if t.Min ~= nil then badgeMin = tonumber(t.Min) or badgeMin end
+        if t.Max ~= nil then badgeMax = tonumber(t.Max) or badgeMax end
+        if badgeMax <= badgeMin then badgeMax = badgeMin + 1 end
+        if t.Label ~= nil and brpm then brpm.Text = tostring(t.Label) end
+        if t.Background ~= nil then badge.BackgroundColor3 = t.Background end
+        if t.Border ~= nil then badgeStroke.Color = t.Border end
+        if t.BorderWidth ~= nil then badgeStroke.Thickness = tonumber(t.BorderWidth) or badgeStroke.Thickness end
+        if t.NumberColor ~= nil then b78.TextColor3 = t.NumberColor end
+        if t.LabelColor ~= nil and brpm then brpm.TextColor3 = t.LabelColor end
+        if t.DotColor ~= nil then
+            badgeDot.BackgroundColor3 = t.DotColor
+            badgePulseStroke.Color = t.DotColor
+        end
+        if t.NumberSize ~= nil then b78.TextSize = tonumber(t.NumberSize) or b78.TextSize end
+        if t.LabelSize ~= nil and brpm then brpm.TextSize = tonumber(t.LabelSize) or brpm.TextSize end
+        if t.Show ~= nil or t.Enabled ~= nil then
+            local sv = t.Show
+            if sv == nil then sv = t.Enabled end
+            self:SetRPMVisible(sv)
+        end
+        if t.Number ~= nil then self:SetRPM(t.Number) else syncBadgeNumber(badgeNum, true) end
+    end
 
     closeBtn.MouseButton1Click:Connect(function() self:Close() end)
     hideBtn.MouseButton1Click:Connect(function() self:Minimize() end)
@@ -529,7 +661,7 @@ function Solaris.CreateWindow(opts)
                 Position = UDim2.fromOffset(TAB_PAD + (i - 1) * (TAB_W + TAB_GAP), 4),
                 BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 6 })
             local tt = label(btn, tn, 11, i == active and C.Paper or C.Ink, true, Enum.TextXAlignment.Center)
-            tt.Size = UDim2.new(1, 0, 1, 0); tt.ZIndex = 5
+            tt.Size = UDim2.new(1, 0, 1, 0); tt.ZIndex = Z_OFFSET + 5
             tabBtns[i] = { btn = btn, txt = tt }
             btn.MouseButton1Click:Connect(function() selectTab(i) end)
         end
@@ -544,54 +676,81 @@ function Solaris.CreateWindow(opts)
         return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
     end
 
+    local panelMode = "wide"
     updatePanel = function(instant)
         local curTab = self._tabs[activeTab]
-        local curG = nil
-        if curTab and curTab._gauge and curTab._gaugeShown then curG = curTab._gauge._obj end
+        local curH = nil
+        if curTab and curTab._gauge and curTab._gaugeShown then curH = curTab._gauge end
+        local curG = curH and curH._obj or nil
+        local hasPanel = curG ~= nil
         local bx, bw = 20, 600
-        if curG then bx, bw = 232, 388 end
+        if hasPanel then bx, bw = 232, 388 end
         if instant then
+            panelMode = hasPanel and "narrow" or "wide"
             body.Position = UDim2.fromOffset(bx, 152)
             body.Size = UDim2.fromOffset(bw, 310)
             for _, tb in ipairs(self._tabs) do
-                local g = tb._gauge and tb._gauge._obj
-                if g then
-                    local on = (g == curG)
-                    g.Visible = on
-                    g.Position = UDim2.fromOffset(20, 152)
-                    g.GroupTransparency = on and 0 or 1
-                    tb._gauge._stroke.Transparency = on and 0 or 1
+                local h = tb._gauge
+                if h then
+                    local on = (h == curH)
+                    h._obj.Visible = on
+                    h._obj.Position = UDim2.fromOffset(20, 152)
+                    h._obj.GroupTransparency = on and 0 or 1
+                    h._stroke.Transparency = on and 0 or 1
                 end
             end
             return
         end
-        play(layoutAnim, "bodyPos", body, 0.26, { Position = UDim2.fromOffset(bx, 152) },
-            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-        play(layoutAnim, "bodySize", body, 0.26, { Size = UDim2.fromOffset(bw, 310) },
-            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        local leaving = false
         for _, tb in ipairs(self._tabs) do
-            local g = tb._gauge and tb._gauge._obj
+            local h = tb._gauge
+            if h and h._obj ~= curG and h._obj.Visible and h._obj.GroupTransparency < 0.999 then
+                leaving = true
+            end
+        end
+        if hasPanel then
+            if panelMode ~= "narrow" then
+                play(layoutAnim, "bodyPos", body, 0.16, { Position = UDim2.fromOffset(bx, 152) },
+                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                play(layoutAnim, "bodySize", body, 0.16, { Size = UDim2.fromOffset(bw, 310) },
+                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+            end
+            panelMode = "narrow"
+        else
+            if panelMode == "narrow" then
+                play(layoutAnim, "bodyPos", body, 0.24, { Position = UDim2.fromOffset(bx, 152) },
+                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0.08)
+                play(layoutAnim, "bodySize", body, 0.24, { Size = UDim2.fromOffset(bw, 310) },
+                    Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0.08)
+            end
+            panelMode = "wide"
+        end
+        local inDelay = leaving and 0.08 or 0.03
+        for _, tb in ipairs(self._tabs) do
+            local h = tb._gauge
+            local g = h and h._obj
             if g then
-                local on = (g == curG)
-                if on then
+                if g == curG then
                     if not g.Visible or g.GroupTransparency > 0.999 then
                         g.Visible = true
-                        g.Position = UDim2.fromOffset(10, 152)
+                        g.Position = UDim2.fromOffset(-18, 152)
                         g.GroupTransparency = 1
-                        tb._gauge._stroke.Transparency = 1
+                        h._stroke.Transparency = 1
                     end
-                    play(tb._gauge._anim, "show", g, 0.24, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
-                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-                    play(tb._gauge._anim, "stroke", tb._gauge._stroke, 0.24, { Transparency = 0 },
-                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                    play(h._anim, "show", g, 0.26, { GroupTransparency = 0, Position = UDim2.fromOffset(20, 152) },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, inDelay)
+                    play(h._anim, "stroke", h._stroke, 0.26, { Transparency = 0 },
+                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, inDelay)
                 elseif g.Visible then
-                    local myTab = tb
-                    local tw = play(tb._gauge._anim, "show", g, 0.18, { GroupTransparency = 1, Position = UDim2.fromOffset(10, 152) },
-                        Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-                    play(tb._gauge._anim, "stroke", tb._gauge._stroke, 0.18, { Transparency = 1 },
-                        Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                    local myH = h
+                    local tw = play(h._anim, "show", g, 0.16, { GroupTransparency = 1, Position = UDim2.fromOffset(-6, 152) },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    play(h._anim, "stroke", h._stroke, 0.16, { Transparency = 1 },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                     tw.Completed:Connect(function()
-                        local showNow = (self._tabs[activeTab] == myTab) and myTab._gaugeShown
+                        local showNow = false
+                        local nowTab = self._tabs[activeTab]
+                        if nowTab and nowTab._gauge == myH and myH._tab._gaugeShown then showNow = true end
                         if not showNow and g.GroupTransparency > 0.999 then g.Visible = false end
                     end)
                 end
@@ -599,7 +758,7 @@ function Solaris.CreateWindow(opts)
         end
     end
 
-    local function applyGaugeStats(h, t)
+    local function applyGaugeStats(h, t, instant)
         if type(t) ~= "table" then return end
         for i = 1, 2 do
             local d = t[i]
@@ -611,11 +770,35 @@ function Solaris.CreateWindow(opts)
         end
         for i = 1, 2 do
             local ref = h.Refs.stats[i]
+            local col = h._stats[i][3]
+            local pct = math.max(0, math.min(1, h._stats[i][2] or 0))
             ref.name.Text = tostring(h._stats[i][1])
-            ref.fill.BackgroundColor3 = h._stats[i][3]
-            play(h, "stat" .. i, ref.fill, 0.32,
-                { Size = UDim2.fromScale(math.max(0, math.min(1, h._stats[i][2] or 0)), 1) },
-                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+            ref.fill.BackgroundColor3 = col
+            if instant then
+                ref.fill.Size = UDim2.fromScale(pct, 1)
+                ref.sheen.Position = UDim2.fromOffset(-16, -4)
+                ref.sheen.BackgroundTransparency = 0.9
+                ref.tip.Size = UDim2.fromOffset(3, 6)
+                ref.tip.BackgroundTransparency = 0.45
+                ref.name.TextColor3 = C.Ink
+            else
+                local d = (i - 1) * 0.05
+                play(h, "stat" .. i, ref.fill, 0.36, { Size = UDim2.fromScale(pct, 1) },
+                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d)
+                ref.sheen.Position = UDim2.fromOffset(-16, -4)
+                ref.sheen.BackgroundTransparency = 0.4
+                play(h, "sheen" .. i, ref.sheen, 0.48, {
+                    Position = UDim2.new(1, 10, 0, -4), BackgroundTransparency = 0.88,
+                }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, d + 0.10)
+                ref.tip.Size = UDim2.fromOffset(5, 6)
+                ref.tip.BackgroundTransparency = 0.2
+                play(h, "tip" .. i, ref.tip, 0.34, {
+                    Size = UDim2.fromOffset(3, 6), BackgroundTransparency = 0.45,
+                }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, d + 0.08)
+                ref.name.TextColor3 = col
+                play(h, "statLbl" .. i, ref.name, 0.42, { TextColor3 = C.Ink },
+                    Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, d + 0.08)
+            end
         end
     end
 
@@ -628,7 +811,7 @@ function Solaris.CreateWindow(opts)
         local gStroke = stroke(gauge, C.Edge, 2, 0)
         gStroke.Transparency = 1
         local lh = label(gauge, tostring(o.Title or "SYSTEM STATUS"), 11, C.Ink, true)
-        lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(164, 18); lh.ZIndex = 3
+        lh.Position = UDim2.fromOffset(14, 12); lh.Size = UDim2.fromOffset(164, 18); lh.ZIndex = Z_OFFSET + 3
         inst("Frame", gauge, { Size = UDim2.fromOffset(168, 1), Position = UDim2.fromOffset(14, 34),
             BackgroundColor3 = C.Edge, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3 })
         local ring = inst("Frame", gauge, { Size = UDim2.fromOffset(140, 140), Position = UDim2.fromOffset(28, 48),
@@ -638,9 +821,11 @@ function Solaris.CreateWindow(opts)
         corner(ringIn, 50)
         local gv = label(ringIn, tostring(o.Value ~= nil and o.Value or 60), 32, C.Ink, true,
             Enum.TextXAlignment.Center, FONT_D)
-        gv.Size = UDim2.new(1, 0, 0.62, 0); gv.Position = UDim2.new(0, 0, 0, 8); gv.ZIndex = 6
+        gv.Size = UDim2.new(1, 0, 0.62, 0); gv.Position = UDim2.new(0.5, 0, 0.39, 0)
+        gv.AnchorPoint = Vector2.new(0.5, 0.5); gv.ZIndex = Z_OFFSET + 6
+        local gvScale = inst("UIScale", gv, { Scale = 1 })
         local gl = label(ringIn, tostring(o.Label or "FPS"), 9, C.Rose, true, Enum.TextXAlignment.Center)
-        gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.60, 0); gl.ZIndex = 6
+        gl.Size = UDim2.new(1, 0, 0.28, 0); gl.Position = UDim2.new(0, 0, 0.60, 0); gl.ZIndex = Z_OFFSET + 6
         local ticks, tickCols = {}, {}
         for i = 1, GAUGE_N do
             local a = (i - 1) / GAUGE_N * math.pi * 2
@@ -657,41 +842,76 @@ function Solaris.CreateWindow(opts)
         for i = 1, 2 do
             local y = 206 + (i - 1) * 38
             local sl = label(gauge, stats[i][1], 10, C.Ink, true)
-            sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = 4
+            sl.Position = UDim2.fromOffset(14, y); sl.Size = UDim2.fromOffset(60, 16); sl.ZIndex = Z_OFFSET + 4
             local st = inst("Frame", gauge, { Size = UDim2.fromOffset(168, 6), Position = UDim2.fromOffset(14, y + 18),
                 BackgroundColor3 = C.Edge, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 4 })
             corner(st, 3)
-            local sf = inst("Frame", st, { Size = UDim2.fromScale(math.max(0, math.min(1, stats[i][2])), 1),
+            local sf = inst("CanvasGroup", st, { Name = "StatFill", Size = UDim2.fromScale(0, 1),
                 BackgroundColor3 = stats[i][3], BorderSizePixel = 0, ZIndex = 5 })
             corner(sf, 3)
-            refs.stats[i] = { name = sl, fill = sf }
+            local sh = inst("Frame", sf, { Name = "StatSheen", Size = UDim2.fromOffset(8, 14),
+                Position = UDim2.fromOffset(-16, -4), Rotation = 18, BackgroundColor3 = C.Paper,
+                BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 6 })
+            local tip = inst("Frame", sf, { Name = "StatTip", Size = UDim2.fromOffset(3, 6),
+                AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+                BackgroundColor3 = C.Paper, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 7 })
+            corner(tip, 2)
+            refs.stats[i] = { name = sl, fill = sf, sheen = sh, tip = tip }
         end
         local lf = label(gauge, tostring(o.Footer or "1978 EDITION · ANALOG"), 8, C.Muted, false)
-        lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = 4
+        lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = Z_OFFSET + 4
         refs.footer = lf
         local h = { _kind = "Gauge", Value = 60, Min = o.Min or 0, Max = o.Max or 100,
-            _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, Refs = refs, _stats = stats }
-        function h:_paint(pct)
+            _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, _tickAnim = {}, _lit = -1,
+            Refs = refs, _stats = stats }
+        function h:_paint(pct, instant)
             local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
+            local prev = self._lit
+            if prev == active and not instant then return end
             for i = 1, GAUGE_N do
                 local tk = ticks[i]
                 if i <= active then
                     tk.BackgroundColor3 = tickCols[i]
                     tk.BackgroundTransparency = 0
+                    if instant then
+                        tk.Size = UDim2.fromOffset(4, 10)
+                    elseif i > prev then
+                        tk.Size = UDim2.fromOffset(3, 6)
+                        local d = math.min(0.16, (i - math.max(1, prev + 1)) * 0.012)
+                        play(self._tickAnim, i, tk, 0.28, { Size = UDim2.fromOffset(4, 10) },
+                            Enum.EasingStyle.Back, Enum.EasingDirection.Out, d)
+                    end
                 else
                     tk.BackgroundColor3 = C.Edge
                     tk.BackgroundTransparency = 0.55
+                    if instant then
+                        tk.Size = UDim2.fromOffset(4, 10)
+                    elseif i <= prev then
+                        tk.Size = UDim2.fromOffset(5, 11)
+                        play(self._tickAnim, i, tk, 0.18, { Size = UDim2.fromOffset(4, 10) },
+                            Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    end
                 end
             end
+            self._lit = active
         end
         function h:SetValue(v, instant)
             local n = tonumber(v)
             if n == nil then n = self.Value end
+            local changed = (n ~= self.Value)
             self.Value = n
             local show = (n == math.floor(n)) and math.floor(n) or (math.floor(n * 10 + 0.5) / 10)
             refs.value.Text = tostring(show)
             local span = math.max(0.0001, (self.Max or 100) - (self.Min or 0))
-            self:_paint((n - (self.Min or 0)) / span)
+            self:_paint((n - (self.Min or 0)) / span, instant)
+            if instant then
+                gvScale.Scale = 1
+            elseif changed then
+                play(self, "_numPop", gvScale, 0.10, { Scale = 1.12 },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(self, "_numSettle", gvScale, 0.34, { Scale = 1 },
+                    Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.10)
+            end
         end
         h.Set = h.SetValue
         function h:Get() return self.Value end
@@ -699,7 +919,7 @@ function Solaris.CreateWindow(opts)
         function h:SetTitle(s) refs.title.Text = tostring(s) end
         function h:SetLabel(s) refs.label.Text = tostring(s) end
         function h:SetFooter(s) refs.footer.Text = tostring(s) end
-        function h:SetStats(t) applyGaugeStats(self, t) end
+        function h:SetStats(t, instant) applyGaugeStats(self, t, instant) end
         function h:SetRange(mn, mx)
             if mn ~= nil then self.Min = mn end
             if mx ~= nil then self.Max = mx end
@@ -713,7 +933,7 @@ function Solaris.CreateWindow(opts)
         h.Hide = function(t) t:SetVisible(false) end
         h.IsVisible = function() return tab._gaugeShown end
         h:SetValue(o.Value ~= nil and o.Value or 60, true)
-        applyGaugeStats(h, o.Stats)
+        applyGaugeStats(h, o.Stats, true)
         return h
     end
 
@@ -788,9 +1008,9 @@ function Solaris.CreateWindow(opts)
         local obj = { Value = o.Default, _kind = kind, _cb = o.Callback, _configKey = o.ConfigKey,
             _card = card, _stroke = cardStroke, _tabIdx = tabIdx, _userVisible = o.Visible ~= false }
         local tx = label(card, o.Title or kind, 14, C.Ink, true)
-        tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(230, 20); tx.ZIndex = 3
+        tx.Position = UDim2.fromOffset(15, 5); tx.Size = UDim2.fromOffset(230, 20); tx.ZIndex = Z_OFFSET + 3
         local sub = label(card, o.Info or o.Desc or "Solaris module", 10, C.Muted, false)
-        sub.Position = UDim2.fromOffset(15, 26); sub.Size = UDim2.fromOffset(230, 16); sub.ZIndex = 3
+        sub.Position = UDim2.fromOffset(15, 26); sub.Size = UDim2.fromOffset(230, 16); sub.ZIndex = Z_OFFSET + 3
         if kind == "Slider" then sub.Visible = false end
         local function emit(v)
             obj.Value = v
@@ -872,7 +1092,7 @@ function Solaris.CreateWindow(opts)
                 Position = UDim2.fromOffset(-26, -8), Rotation = 18, BackgroundColor3 = C.Paper,
                 BackgroundTransparency = 0.84, BorderSizePixel = 0, ZIndex = 3 })
             local bTxt = label(bBg, o.ButtonText or "LAUNCH", 12, C.Paper, true, Enum.TextXAlignment.Center, FONT_D)
-            bTxt.Size = UDim2.new(1, 0, 1, 0); bTxt.ZIndex = 4
+            bTxt.Size = UDim2.new(1, 0, 1, 0); bTxt.ZIndex = Z_OFFSET + 4
             local b = inst("TextButton", card, { Name = "Button", Size = UDim2.fromOffset(bw, 30), Position = basePos,
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0,
                 Text = "", AutoButtonColor = false, ZIndex = 4 })
@@ -1000,7 +1220,7 @@ function Solaris.CreateWindow(opts)
                 Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(capBtn, 14); stroke(capBtn, C.Edge, 1, 0)
             local cur = label(capBtn, tostring(curV), 12, C.Ink, true, Enum.TextXAlignment.Left)
-            cur.Size = UDim2.new(1, -34, 1, 0); cur.Position = UDim2.fromOffset(14, 0); cur.ZIndex = 4
+            cur.Size = UDim2.new(1, -34, 1, 0); cur.Position = UDim2.fromOffset(14, 0); cur.ZIndex = Z_OFFSET + 4
             local arrow = inst("ImageLabel", capBtn, { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -22, 0.5, -7),
                 BackgroundTransparency = 1, ZIndex = 4 }); applyIcon(arrow, "chevron-down", accentTo)
 
@@ -1043,7 +1263,7 @@ function Solaris.CreateWindow(opts)
                         BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 62 })
                     corner(ib, 8)
                     local txt = label(ib, tostring(vv), 12, C.Ink, true)
-                    txt.Position = UDim2.fromOffset(12, 0); txt.Size = UDim2.new(1, -28, 1, 0); txt.ZIndex = 63
+                    txt.Position = UDim2.fromOffset(12, 0); txt.Size = UDim2.new(1, -28, 1, 0); txt.ZIndex = Z_OFFSET + 63
                     local dot = inst("Frame", ib, { Size = UDim2.fromOffset(6, 6), Position = UDim2.new(1, -16, 0.5, -3),
                         BackgroundColor3 = C.Paper, BorderSizePixel = 0, Visible = false, ZIndex = 63 })
                     corner(dot, 3)
@@ -1220,7 +1440,7 @@ function Solaris.CreateWindow(opts)
         BackgroundTransparency = 1, ZIndex = 2 })
     inst("Frame", foot, { Size = UDim2.fromOffset(600, 1), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 2 })
     local ft = label(foot, opts.Title or "SOLARIS", 9, C.Muted, true)
-    ft.Position = UDim2.fromOffset(0, 3); ft.Size = UDim2.fromOffset(300, 12); ft.ZIndex = 3
+    ft.Position = UDim2.fromOffset(0, 3); ft.Size = UDim2.fromOffset(300, 12); ft.ZIndex = Z_OFFSET + 3
     local dot = inst("Frame", foot, { Size = UDim2.fromOffset(7, 7), Position = UDim2.new(1, -10, 0, 5),
         BackgroundColor3 = C.Mint, BorderSizePixel = 0, ZIndex = 3 }); corner(dot, 4)
 
@@ -1251,9 +1471,9 @@ function Solaris.CreateWindow(opts)
         local ni = inst("ImageLabel", toast, { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(14, 9),
             BackgroundTransparency = 1, ZIndex = 22 }); applyIcon(ni, o.Icon or "bell", to)
         local t = label(toast, o.Title or "Solaris", 14, C.Ink, true, nil, FONT_D)
-        t.Position = UDim2.fromOffset(42, 8); t.Size = UDim2.fromOffset(nw - 54, 24); t.ZIndex = 21
+        t.Position = UDim2.fromOffset(42, 8); t.Size = UDim2.fromOffset(nw - 54, 24); t.ZIndex = Z_OFFSET + 21
         local s = label(toast, o.Info or "", 11, C.Muted)
-        s.Position = UDim2.fromOffset(16, 34); s.Size = UDim2.fromOffset(nw - 30, 20); s.ZIndex = 21
+        s.Position = UDim2.fromOffset(16, 34); s.Size = UDim2.fromOffset(nw - 30, 20); s.ZIndex = Z_OFFSET + 21
         local lifeTrack = inst("Frame", toast, { Name = "LifeTrack", Size = UDim2.new(1, 0, 0, 4),
             Position = UDim2.new(0, 0, 1, -4), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.6,
             BorderSizePixel = 0, ZIndex = 22 })
@@ -1341,13 +1561,17 @@ function Solaris.CreateWindow(opts)
     play(self, "_openInfoTw", bi, 0.32, { Position = UDim2.fromOffset(24, 56), TextTransparency = 0 },
         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.10)
     if badge then
-        play(self, "_openBadgeTw", badge, 0.36, { Position = UDim2.fromOffset(558, 11) },
+        play(self, "_openBadgeTw", badge, 0.36, { Position = UDim2.fromOffset(badgeX, badgeBaseY) },
             Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.08)
         play(self, "_openBadgeStrokeTw", badgeStroke, 0.28, { Transparency = 0 },
             Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.12)
         play(self, "_openBadgeTxtTw", b78, 0.28, { TextTransparency = 0 },
             Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.12)
-        play(self, "_openBadgeTxt2Tw", brpm, 0.28, { TextTransparency = 0 },
+        if brpm then
+            play(self, "_openBadgeTxt2Tw", brpm, 0.28, { TextTransparency = 0 },
+                Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.16)
+        end
+        play(self, "_openBadgeDotTw", badgeDot, 0.30, { BackgroundTransparency = 0 },
             Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.16)
     end
     local entryK = 0
