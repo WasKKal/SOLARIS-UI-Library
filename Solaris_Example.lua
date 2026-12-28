@@ -40,20 +40,11 @@ local Win = Solaris.CreateWindow({
     Info = "RETRO SUNSET · 日落复古仪表盘", -- 标题栏副标题
     ShowRPM = true, -- 显示右上角 RPM 机械圆章徽章 不填默认显示
     RPM = "78", -- RPM 机械圆章数字 可传数字或字符串 也可直接传配置表
-    RPMBadge = { -- 徽章定制 全部可选
-        Size = 60, -- 直径
+    RPMBadge = { -- 徽章配置 配色/描边/字号/位置均为内置值
+        Size = 60, -- 直径 位置随尺寸自动靠右
         Label = "RPM", -- 圆章下方小字
-        Min = 0, -- 动态游标量程下限
-        Max = 100, -- 动态游标量程上限 决定游标绕圆角度
-        -- X = 558, Y = 11, -- 徽章在标题栏中的位置 不填自动靠右
-        -- Background = Color3.fromRGB(255, 246, 232), -- 底色
-        -- Border = Color3.fromRGB(43, 27, 23), -- 描边色
-        -- BorderWidth = 2, -- 描边粗细
-        -- NumberColor = Color3.fromRGB(43, 27, 23), -- 数字颜色
-        -- LabelColor = Color3.fromRGB(230, 57, 70), -- 标签颜色
-        -- DotColor = Color3.fromRGB(255, 183, 3), -- 游标与脉冲环颜色
-        -- NumberSize = 22, LabelSize = 9, -- 字号
-        -- LabelVisible = true, -- 是否显示下方标签
+        Min = 0, -- 数值量程下限 决定脉冲环扩散强度
+        Max = 100, -- 数值量程上限
     },
     -- Theme = { Sun = Color3.fromRGB(255, 122, 61) }, -- 覆盖任意调色板键 可选
     -- Fonts = { Regular = Enum.Font.Gotham, Bold = Enum.Font.GothamBold, Display = Enum.Font.GothamBlack }, -- 覆盖字体 可选
@@ -85,7 +76,7 @@ local gauge = General:AddGauge({
 -- gauge:SetFooter("...") / gauge:SetStats({...}) / gauge:Show() / gauge:Hide()
 -- 统计进度条改值带微动效 填充过渡 + 扫光 + 亮边脉冲 + 标签闪色 传入第二参数 true 可即时落位
 
--- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块 / 面板让位 / 通知滑入淡出
+-- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块拉伸扫光 / 面板刻度扫入 / 通知滑入淡出
 
 -- 通用控件参数
 -- Title / Info / Default / Callback / ConfigKey
@@ -236,7 +227,7 @@ System:AddButton({
             { "LOAD", 0.68, Color3.fromRGB(255, 107, 53) },
             { "PING", 0.54, Color3.fromRGB(74, 178, 128) },
         })
-        Win:SetRPM(120) -- 动态改徽章数值 数字弹跳 + 游标滑动 + 脉冲环
+        Win:SetRPM(120) -- 动态改徽章数值 数字弹跳 + 脉冲环扩散
         Win:ShowNotify({ Title = "已改写", Info = "Toggles / Slider / Dropdown / Color", Accent = Color3.fromRGB(74, 178, 128) })
     end,
 })
@@ -266,8 +257,8 @@ System:AddButton({
 -- Win:Close() -- 销毁界面
 -- Win:GetConfig() / Win:SetConfig({ master = true, fps = 120 }) -- 读写带 ConfigKey 的控件值
 -- Win:GetTabBar() -- 获取选项卡栏实例
--- Win:SetRPM(120) / Win:GetRPM() -- 动态改徽章数字 带弹跳与游标动画
--- Win:SetRPMBadge({ Label = "SPD", Background = Color3.fromRGB(10, 40, 60), Min = 0, Max = 300 }) -- 运行时改徽章样式
+-- Win:SetRPM(120) / Win:GetRPM() -- 动态改徽章数字 带数字弹跳与脉冲环扩散
+-- Win:SetRPMBadge({ Label = "SPD", Min = 0, Max = 300 }) -- 运行时改徽章标签与量程
 -- Win:SetRPMVisible(false) / Win:SetRPMVisible(true) -- 徽章收起与弹出
 
 Win:ShowNotify({
