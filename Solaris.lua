@@ -164,6 +164,25 @@ function Solaris.CreateWindow(opts)
         return t
     end
 
+    local function initRowStrokes(obj)
+        local list = {}
+        if obj._stroke then list[1] = { inst = obj._stroke, base = obj._stroke.Transparency } end
+        for _, d in ipairs(obj._card:GetDescendants()) do
+            if d:IsA("UIStroke") then list[#list + 1] = { inst = d, base = d.Transparency } end
+        end
+        obj._strokes = list
+    end
+    local function setRowStrokes(obj, val)
+        for _, s in ipairs(obj._strokes or {}) do s.inst.Transparency = val end
+    end
+    local function tweenRowStrokes(obj, dur, delay, toBase)
+        for i, s in ipairs(obj._strokes or {}) do
+            play(obj, "_rowStroke" .. i, s.inst, dur,
+                { Transparency = toBase and s.base or 1 },
+                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, delay)
+        end
+    end
+
     local function closeAllPopups(except)
         for _, fn in ipairs(self._closePopups) do
             if fn ~= except then pcall(fn) end
@@ -187,7 +206,7 @@ function Solaris.CreateWindow(opts)
     local baseScale = 1
     local offX, offY = 0, 0
     local main = inst("CanvasGroup", gui, { Name = "Main", Size = UDim2.fromOffset(W, H),
-        Position = UDim2.new(0.5, offX - W * baseScale / 2, 0.5, offY - H * baseScale / 2),
+        Position = UDim2.new(0.5, offX - W * baseScale / 2, 0.5, offY - H * baseScale / 2 + 18),
         BackgroundColor3 = C.Paper, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 1 })
     corner(main, radius)
     local mainStroke = stroke(main, C.Edge, 2, 0)
@@ -202,7 +221,7 @@ function Solaris.CreateWindow(opts)
         play(self, "_mainStrokeTw", mainStroke, dur, { Transparency = a }, style, dir)
         play(self, "_borderStrokeTw", borderStroke, dur, { Transparency = a }, style, dir)
     end
-    local mainScale = inst("UIScale", main, { Scale = baseScale })
+    local mainScale = inst("UIScale", main, { Scale = baseScale * 0.96 })
     self.Scale = mainScale
 
     local banner = inst("Frame", main, { Name = "Banner", Size = UDim2.fromOffset(W, 96),
@@ -218,17 +237,22 @@ function Solaris.CreateWindow(opts)
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
     local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
-    bt.Position = UDim2.fromOffset(22, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
+    bt.Position = UDim2.fromOffset(12, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = 3
+    bt.TextTransparency = 1
     local bi = label(banner, opts.Info or "RETRO SUNSET · 日落复古仪表盘", 12, C.Ink, false)
-    bi.Position = UDim2.fromOffset(24, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
+    bi.Position = UDim2.fromOffset(14, 56); bi.Size = UDim2.fromOffset(400, 22); bi.ZIndex = 3
+    bi.TextTransparency = 1
+    local badge, badgeStroke, b78, brpm = nil, nil, nil, nil
     if opts.ShowRPM ~= false then
-        local badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(558, 11),
+        badge = inst("Frame", banner, { Name = "RPM", Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(558, 1),
             BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
-        corner(badge, 30); stroke(badge, C.Ink, 2, 0)
-        local b78 = label(badge, opts.RPM or "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
+        corner(badge, 30); badgeStroke = stroke(badge, C.Ink, 2, 1)
+        b78 = label(badge, opts.RPM or "78", 22, C.Ink, true, Enum.TextXAlignment.Center, FONT_D)
         b78.Size = UDim2.new(1, 0, 0.50, 0); b78.Position = UDim2.new(0, 0, 0, 9); b78.ZIndex = 4
-        local brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
+        b78.TextTransparency = 1
+        brpm = label(badge, "RPM", 9, C.Rose, true, Enum.TextXAlignment.Center)
         brpm.Size = UDim2.new(1, 0, 0.28, 0); brpm.Position = UDim2.new(0, 0, 0.60, 0); brpm.ZIndex = 4
+        brpm.TextTransparency = 1
     end
 
     inst("Frame", banner, { Size = UDim2.fromOffset(1, 62), Position = UDim2.fromOffset(494, 10),
@@ -274,11 +298,19 @@ function Solaris.CreateWindow(opts)
         Position = UDim2.new(1, -56, 0, 20), BackgroundColor3 = C.Sun, BorderSizePixel = 0,
         Text = "", AutoButtonColor = false, Visible = false, ZIndex = 30 })
     corner(restore, 19); stroke(restore, C.Ink, 2, 0)
-    local rDot = inst("Frame", restore, { Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 31 })
-    corner(rDot, 5)
+    local restoreScale = inst("UIScale", restore, { Scale = 0.4 })
+    local rRing = inst("Frame", restore, { Name = "RestoreRing", Size = UDim2.fromOffset(28, 28),
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 31 })
+    corner(rRing, 14); stroke(rRing, C.Paper, 1, 0.55)
+    local rDot = inst("Frame", restore, { Name = "RestoreDot", Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 32 })
+    corner(rDot, 3)
 
     local hidden, closed = false, false
+    local function miniTarget(sc)
+        return UDim2.new(1, -37 - W * sc / 2, 0, 39 - H * sc / 2)
+    end
     function self:Close()
         if type(opts.OnClose) == "function" then opts.OnClose(self); return end
         if closed then return end
@@ -286,6 +318,8 @@ function Solaris.CreateWindow(opts)
         hidden = true
         closeAllPopups()
         local t = play(self, "_visTw", main, 0.12, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        play(self, "_minScaleTw", mainScale, 0.12, { Scale = mainScale.Scale * 0.94 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.In)
         fadeWindow(1, 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
         t.Completed:Connect(function()
             if closed then gui:Destroy() end
@@ -296,19 +330,51 @@ function Solaris.CreateWindow(opts)
         if hidden then return end
         hidden = true
         closeAllPopups()
-        local t = play(self, "_visTw", main, 0.14, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-        fadeWindow(1, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        local prevScale = mainScale.Scale
+        self._restorePos = main.Position
+        self._restoreScale = prevScale
+        local miniScale = prevScale * 0.18
+        local t = play(self, "_visTw", main, 0.20, { GroupTransparency = 1 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        play(self, "_minPosTw", main, 0.20, { Position = miniTarget(miniScale) },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        play(self, "_minScaleTw", mainScale, 0.20, { Scale = miniScale },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        fadeWindow(1, 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
         t.Completed:Connect(function()
-            if hidden then main.Visible = false; restore.Visible = true end
+            if not hidden then return end
+            main.Visible = false
+            main.Position = self._restorePos
+            mainScale.Scale = self._restoreScale
+            restore.Visible = true
+            restoreScale.Scale = 0.4
+            rDot.Size = UDim2.fromOffset(6, 6)
+            play(self, "_restorePopTw", restoreScale, 0.26, { Scale = 1 },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            play(self, "_rDotTw", rDot, 0.26, { Size = UDim2.fromOffset(10, 10) },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         end)
     end
     function self:Restore()
         if type(opts.OnShow) == "function" then opts.OnShow(self); return end
         hidden = false
         restore.Visible = false
+        local targetPos = self._restorePos or main.Position
+        local targetScale = self._restoreScale or mainScale.Scale
+        local miniScale = targetScale * 0.18
+        main.Position = miniTarget(miniScale)
+        mainScale.Scale = miniScale
+        main.GroupTransparency = 1
         main.Visible = true
-        play(self, "_visTw", main, 0.2, { GroupTransparency = 0 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-        fadeWindow(0, 0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        mainStroke.Transparency = 1
+        borderStroke.Transparency = 1
+        play(self, "_visTw", main, 0.30, { GroupTransparency = 0 },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        play(self, "_minPosTw", main, 0.30, { Position = targetPos },
+            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+        play(self, "_minScaleTw", mainScale, 0.30, { Scale = targetScale },
+            Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        fadeWindow(0, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
     end
     function self:SetScale(s)
         scaleIdx = 0
@@ -414,13 +480,10 @@ function Solaris.CreateWindow(opts)
             if row._tabIdx == idx and row._card.Visible then
                 local c = row._card
                 c.GroupTransparency = 1
-                if row._stroke then row._stroke.Transparency = 1 end
+                setRowStrokes(row, 1)
                 play(row, "_fadeTw", c, 0.24, { GroupTransparency = 0 },
                     Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.16, k * 0.025)
-                if row._stroke then
-                    play(row, "_strokeFadeTw", row._stroke, 0.24, { Transparency = 0 },
-                        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.16, k * 0.025)
-                end
+                tweenRowStrokes(row, 0.24, 0.16 + k * 0.025, true)
                 k = k + 1
             end
         end
@@ -770,16 +833,25 @@ function Solaris.CreateWindow(opts)
                 Position = UDim2.new(on and 1 or 0, on and -23 or 3, 0.5, 0),
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 5 })
             corner(knob, 10)
+            local knobGrip = inst("Frame", knob, { Name = "KnobGrip", Size = UDim2.fromOffset(2, 8),
+                Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = C.Ink, BorderSizePixel = 0, ZIndex = 6 })
+            corner(knobGrip, 1)
             local function targetPos(v) return UDim2.new(v and 1 or 0, v and -23 or 3, 0.5, 0) end
             function obj:SetValue(v, instant)
                 on = v and true or false
                 self.Value = on
                 if instant then
                     knob.Position = targetPos(on)
+                    knob.Size = UDim2.fromOffset(20, 20)
                     glow.BackgroundTransparency = on and 0 or 1
                 else
                     play(obj, "_knobTw", knob, 0.22, { Position = targetPos(on) },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                    play(obj, "_knobSquash", knob, 0.09, { Size = UDim2.fromOffset(23, 18) },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    play(obj, "_knobSettle", knob, 0.22, { Size = UDim2.fromOffset(20, 20) },
+                        Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.09)
                     play(obj, "_glowTw", glow, 0.18, { BackgroundTransparency = on and 0 or 1 })
                 end
                 if self._configKey then self._win._config[self._configKey] = on end
@@ -792,23 +864,50 @@ function Solaris.CreateWindow(opts)
         elseif kind == "Button" then
             local bw = o.ButtonWidth or 120
             local basePos = UDim2.new(1, -bw - 14, 0.5, 0)
-            local bBg = inst("Frame", card, { Name = "ButtonBg", Size = UDim2.fromOffset(bw, 30), Position = basePos,
+            local bBg = inst("CanvasGroup", card, { Name = "ButtonBg", Size = UDim2.fromOffset(bw, 30), Position = basePos,
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
-            corner(bBg, 15); grad(bBg, accentFrom, accentTo, 0); stroke(bBg, C.Ink, 1, 0.2)
+            corner(bBg, 15); grad(bBg, accentFrom, accentTo, 0)
+            local bStroke = stroke(bBg, C.Ink, 1, 0.2)
+            local bSheen = inst("Frame", bBg, { Name = "Sheen", Size = UDim2.fromOffset(14, 46),
+                Position = UDim2.fromOffset(-26, -8), Rotation = 18, BackgroundColor3 = C.Paper,
+                BackgroundTransparency = 0.84, BorderSizePixel = 0, ZIndex = 3 })
             local bTxt = label(bBg, o.ButtonText or "LAUNCH", 12, C.Paper, true, Enum.TextXAlignment.Center, FONT_D)
             bTxt.Size = UDim2.new(1, 0, 1, 0); bTxt.ZIndex = 4
             local b = inst("TextButton", card, { Name = "Button", Size = UDim2.fromOffset(bw, 30), Position = basePos,
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0,
                 Text = "", AutoButtonColor = false, ZIndex = 4 })
+            local function sweepSheen()
+                bSheen.Position = UDim2.fromOffset(-26, -8)
+                play(obj, "_btnSheen", bSheen, 0.42, { Position = UDim2.fromOffset(bw + 20, -8) },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            end
             function obj:SetText(s) bTxt.Text = tostring(s) end
             function obj:SetValue(v) bTxt.Text = tostring(v); self.Value = v end
+            b.MouseEnter:Connect(function()
+                play(obj, "_btnHover", bBg, 0.14, { Position = UDim2.new(1, -bw - 14, 0.5, -1) },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(obj, "_btnStrokeTw", bStroke, 0.14, { Transparency = 0 })
+                sweepSheen()
+            end)
+            b.MouseLeave:Connect(function()
+                play(obj, "_btnHover", bBg, 0.16, { Position = basePos },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(obj, "_btnStrokeTw", bStroke, 0.16, { Transparency = 0.2 })
+            end)
             b.MouseButton1Down:Connect(function()
-                play(obj, "_btnTw", bBg, 0.08, { Position = UDim2.new(1, -bw - 14, 0.5, 2) })
+                play(obj, "_btnTw", bBg, 0.07, {
+                    Position = UDim2.new(1, -bw - 14, 0.5, 2), Size = UDim2.fromOffset(bw - 4, 28),
+                }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                play(obj, "_btnTxtTw", bTxt, 0.07, { Position = UDim2.fromOffset(0, 1) })
             end)
             b.MouseButton1Up:Connect(function()
-                play(obj, "_btnTw", bBg, 0.26, { Position = basePos }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                play(obj, "_btnTw", bBg, 0.28, {
+                    Position = basePos, Size = UDim2.fromOffset(bw, 30),
+                }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                play(obj, "_btnTxtTw", bTxt, 0.28, { Position = UDim2.fromOffset(0, 0) },
+                    Enum.EasingStyle.Back, Enum.EasingDirection.Out)
             end)
-            b.MouseButton1Click:Connect(function() emit(obj.Value) end)
+            b.MouseButton1Click:Connect(function() sweepSheen(); emit(obj.Value) end)
         elseif kind == "Slider" then
             local minV, maxV, stepV = o.Min or 0, o.Max or 100, o.Step or 0
             local curV = math.max(minV, math.min(maxV, o.Default or minV))
@@ -1068,18 +1167,33 @@ function Solaris.CreateWindow(opts)
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = curV,
                 BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 3 })
             corner(sw, 10); stroke(sw, C.Ink, 1.5, 0)
+            local swClip = inst("CanvasGroup", sw, { Name = "SwatchClip", Size = UDim2.new(1, 0, 1, 0),
+                BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4 })
+            corner(swClip, 10)
+            local swSheen = inst("Frame", swClip, { Name = "SwSheen", Size = UDim2.fromOffset(10, 34),
+                Position = UDim2.fromOffset(-18, -4), Rotation = 18, BackgroundColor3 = C.Paper,
+                BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 4 })
             function obj:SetValue(v, instant)
                 curV = v
                 self.Value = v
                 if instant then sw.BackgroundColor3 = v
-                else play(obj, "_swTw", sw, 0.22, { BackgroundColor3 = v }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out) end
+                else play(obj, "_swTw", sw, 0.28, { BackgroundColor3 = v }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out) end
                 if self._configKey then self._win._config[self._configKey] = v end
             end
+            sw.MouseEnter:Connect(function()
+                play(obj, "_swHover", sw, 0.14, { Size = UDim2.fromOffset(48, 27) },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            end)
+            sw.MouseLeave:Connect(function()
+                play(obj, "_swHover", sw, 0.18, { Size = UDim2.fromOffset(46, 26) },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            end)
             sw.MouseButton1Down:Connect(function()
-                play(obj, "_pressTw", sw, 0.08, { Size = UDim2.fromOffset(42, 24) })
+                play(obj, "_pressTw", sw, 0.07, { Size = UDim2.fromOffset(41, 23), Rotation = -3 },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.In)
             end)
             sw.MouseButton1Up:Connect(function()
-                play(obj, "_pressTw", sw, 0.26, { Size = UDim2.fromOffset(46, 26) },
+                play(obj, "_pressTw", sw, 0.28, { Size = UDim2.fromOffset(46, 26), Rotation = 0 },
                     Enum.EasingStyle.Back, Enum.EasingDirection.Out)
             end)
             obj._win = self
@@ -1089,9 +1203,15 @@ function Solaris.CreateWindow(opts)
                 for i, c in ipairs(swatches) do if sameCol(c, curV) then idx = i break end end
                 idx = (idx % #swatches) + 1
                 obj:SetValue(swatches[idx])
+                swSheen.Position = UDim2.fromOffset(-18, -4)
+                swSheen.BackgroundTransparency = 0.68
+                play(obj, "_swSheen", swSheen, 0.34, {
+                    Position = UDim2.fromOffset(62, -4), BackgroundTransparency = 0.9,
+                }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 emit(curV)
             end)
         end
+        initRowStrokes(obj)
         if o.Disabled then obj:SetDisabled(true) end
         return obj
     end
@@ -1209,8 +1329,39 @@ function Solaris.CreateWindow(opts)
         return toast
     end
 
-    play(self, "_openTw", main, 0.24, { GroupTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    fadeWindow(0, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local openPos = UDim2.new(main.Position.X.Scale, main.Position.X.Offset,
+        main.Position.Y.Scale, main.Position.Y.Offset - 18)
+    play(self, "_openTw", main, 0.42, { GroupTransparency = 0, Position = openPos },
+        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+    play(self, "_openScaleTw", mainScale, 0.42, { Scale = baseScale },
+        Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    fadeWindow(0, 0.34, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    play(self, "_openTitleTw", bt, 0.32, { Position = UDim2.fromOffset(22, 10), TextTransparency = 0 },
+        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.05)
+    play(self, "_openInfoTw", bi, 0.32, { Position = UDim2.fromOffset(24, 56), TextTransparency = 0 },
+        Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.10)
+    if badge then
+        play(self, "_openBadgeTw", badge, 0.36, { Position = UDim2.fromOffset(558, 11) },
+            Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.08)
+        play(self, "_openBadgeStrokeTw", badgeStroke, 0.28, { Transparency = 0 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.12)
+        play(self, "_openBadgeTxtTw", b78, 0.28, { TextTransparency = 0 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.12)
+        play(self, "_openBadgeTxt2Tw", brpm, 0.28, { TextTransparency = 0 },
+            Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.16)
+    end
+    local entryK = 0
+    for _, row in ipairs(self._rowsList) do
+        if row._tabIdx == activeTab and row._card.Visible then
+            local c = row._card
+            c.GroupTransparency = 1
+            setRowStrokes(row, 1)
+            play(row, "_fadeTw", c, 0.20, { GroupTransparency = 0 },
+                Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.05, entryK * 0.018)
+            tweenRowStrokes(row, 0.20, 0.05 + entryK * 0.018, true)
+            entryK = entryK + 1
+        end
+    end
 
     return self
 end
