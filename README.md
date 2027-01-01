@@ -38,6 +38,23 @@
 | Rose | `#E63946` | 暮色收尾 |
 | Mint | `#4AB280` | 一点清冽的点缀 |
 
+## 主题
+
+默认主题 **Solaris** 是日落纸墨配色，另附五套同结构主题，创建时指定或运行时切换均可：
+
+| 主题 | 气质 |
+| --- | --- |
+| Solaris | 1978 日落 · 米白纸面，落日橙过渡到玫瑰红 |
+| Midnight | 午夜靛蓝 · 深海军蓝纸面，电光蓝遇紫罗兰 |
+| Aurora | 极光翡翠 · 深墨绿纸面，青绿与极光紫流转 |
+| Ember | 余烬暖夜 · 深棕黑纸面，炉火橙与朱红 |
+| Lagoon | 潟湖浅滩 · 冷白纸面，湖水青过渡到深海蓝 |
+| Noir | 宣纸墨韵 · 素纸墨字，只留一抹朱砂 |
+
+每套主题共用九个语义色位：`Paper / Card / Ink / Muted / Edge / Sun / Amber / Rose / Mint`，标题栏渐变、斜纹、卡片、控件与圆章都由这组色位统一驱动。`Solaris.GetThemes()` 取主题名列表，`Solaris.GetTheme(name)` 取色表副本，`CreateWindow({ Theme = "Midnight" })` 指定初始主题，也可传表覆盖任意色位作为自定义主题。
+
+运行时调用 `Win:SetTheme(name)`：全窗按视觉层次错峰过渡颜色，标题栏掠过一道斜向光带、斜纹轻微位移，选项卡滑块扫光、卡片色条脉冲、圆章涟漪依次呼应；传入表即为自定义主题，`Win:SetTheme(name, { instant = true })` 可跳过动画直接落位，`Win:GetTheme()` 返回当前主题名或自定义表。
+
 ## 📄 许可
 
 MIT License · Made with ❤️ by WasKKal
