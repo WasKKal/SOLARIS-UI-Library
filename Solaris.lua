@@ -1211,15 +1211,19 @@ function Solaris.CreateWindow(opts)
         elseif kind == "Button" then
             local bw = o.ButtonWidth or 120
             local basePos = UDim2.new(1, -bw - 14, 0.5, 0)
-            local bBg = inst("CanvasGroup", card, { Name = "ButtonBg", Size = UDim2.fromOffset(bw, 30), Position = basePos,
+            local bBg = inst("Frame", card, { Name = "ButtonBg", Size = UDim2.fromOffset(bw, 30), Position = basePos,
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = accentFrom, BorderSizePixel = 0, ZIndex = 3 })
             corner(bBg, 15); grad(bBg, accentFrom, accentTo, 0)
             local bStroke = stroke(bBg, C.Ink, 1, 0.2)
-            local bSheen = inst("Frame", bBg, { Name = "Sheen", Size = UDim2.fromOffset(14, 46),
+            local bClip = inst("CanvasGroup", bBg, { Name = "ButtonClip", Size = UDim2.new(1, 0, 1, 0),
+                BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3 })
+            corner(bClip, 15)
+            local bSheen = inst("Frame", bClip, { Name = "Sheen", Size = UDim2.fromOffset(14, 46),
                 Position = UDim2.fromOffset(-26, -8), Rotation = 18, BackgroundColor3 = C.Paper,
                 BackgroundTransparency = 0.84, BorderSizePixel = 0, ZIndex = 3 })
-            local bTxt = label(bBg, o.ButtonText or "LAUNCH", 12, C.Paper, true, Enum.TextXAlignment.Center, FONT_D)
-            bTxt.Size = UDim2.new(1, 0, 1, 0); bTxt.ZIndex = Z_OFFSET + 4
+            local bTxt = label(card, o.ButtonText or "LAUNCH", 12, C.Paper, true, Enum.TextXAlignment.Center, FONT_D)
+            bTxt.Size = UDim2.fromOffset(bw, 30); bTxt.Position = basePos
+            bTxt.AnchorPoint = Vector2.new(0, 0.5); bTxt.ZIndex = Z_OFFSET + 5
             local b = inst("TextButton", card, { Name = "Button", Size = UDim2.fromOffset(bw, 30), Position = basePos,
                 AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0,
                 Text = "", AutoButtonColor = false, ZIndex = 4 })
@@ -1231,7 +1235,10 @@ function Solaris.CreateWindow(opts)
             function obj:SetText(s) bTxt.Text = tostring(s) end
             function obj:SetValue(v) bTxt.Text = tostring(v); self.Value = v end
             b.MouseEnter:Connect(function()
-                play(obj, "_btnHover", bBg, 0.14, { Position = UDim2.new(1, -bw - 14, 0.5, -1) },
+                local p = UDim2.new(1, -bw - 14, 0.5, -1)
+                play(obj, "_btnHover", bBg, 0.14, { Position = p },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(obj, "_btnHoverTxt", bTxt, 0.14, { Position = p },
                     Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 play(obj, "_btnStrokeTw", bStroke, 0.14, { Transparency = 0 })
                 sweepSheen()
@@ -1239,19 +1246,22 @@ function Solaris.CreateWindow(opts)
             b.MouseLeave:Connect(function()
                 play(obj, "_btnHover", bBg, 0.16, { Position = basePos },
                     Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(obj, "_btnHoverTxt", bTxt, 0.16, { Position = basePos },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 play(obj, "_btnStrokeTw", bStroke, 0.16, { Transparency = 0.2 })
             end)
             b.MouseButton1Down:Connect(function()
+                local p = UDim2.new(1, -bw - 14, 0.5, 2)
                 play(obj, "_btnTw", bBg, 0.07, {
-                    Position = UDim2.new(1, -bw - 14, 0.5, 2), Size = UDim2.fromOffset(bw - 4, 28),
+                    Position = p, Size = UDim2.fromOffset(bw - 4, 28),
                 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-                play(obj, "_btnTxtTw", bTxt, 0.07, { Position = UDim2.fromOffset(0, 1) })
+                play(obj, "_btnTxtTw", bTxt, 0.07, { Position = UDim2.new(1, -bw - 14, 0.5, 3) })
             end)
             b.MouseButton1Up:Connect(function()
                 play(obj, "_btnTw", bBg, 0.28, {
                     Position = basePos, Size = UDim2.fromOffset(bw, 30),
                 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-                play(obj, "_btnTxtTw", bTxt, 0.28, { Position = UDim2.fromOffset(0, 0) },
+                play(obj, "_btnTxtTw", bTxt, 0.28, { Position = basePos },
                     Enum.EasingStyle.Back, Enum.EasingDirection.Out)
             end)
             b.MouseButton1Click:Connect(function() sweepSheen(); emit(obj.Value) end)
@@ -1372,6 +1382,7 @@ function Solaris.CreateWindow(opts)
             local function refreshItems()
                 for _, it in ipairs(items) do
                     local sel = it.val == curV
+                    if it.hover then pcall(function() it.hover:Cancel() end); it.hover = nil end
                     it.lbl.TextColor3 = sel and C.Paper or C.Ink
                     it.dot.Visible = sel
                     it.btn.BackgroundTransparency = sel and 0 or 1
@@ -1397,10 +1408,14 @@ function Solaris.CreateWindow(opts)
                     local it = { btn = ib, val = vv, lbl = txt, dot = dot }
                     items[i] = it
                     ib.MouseEnter:Connect(function()
-                        if curV ~= vv then play(it, "hover", ib, 0.12, { BackgroundTransparency = 0.86 }) end
+                        if curV ~= vv then
+                            it.hover = play(it, "hover", ib, 0.12, { BackgroundTransparency = 0.86 })
+                        end
                     end)
                     ib.MouseLeave:Connect(function()
-                        if curV ~= vv then play(it, "hover", ib, 0.12, { BackgroundTransparency = 1 }) end
+                        if curV ~= vv then
+                            it.hover = play(it, "hover", ib, 0.12, { BackgroundTransparency = 1 })
+                        end
                     end)
                     ib.MouseButton1Click:Connect(function()
                         obj:SetValue(vv)
