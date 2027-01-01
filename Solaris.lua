@@ -140,20 +140,146 @@ local DEFAULT_ICONS = {
     Dropdown = "list-filter", Paragraph = "align-left", ColorPicker = "palette",
 }
 
+local CKEYS = { "Paper", "Card", "Ink", "Muted", "Edge", "Sun", "Amber", "Rose", "Mint" }
+local THEMES = {
+    Solaris = C,
+    Midnight = { Paper = Color3.fromRGB(16, 18, 34), Card = Color3.fromRGB(24, 27, 48), Ink = Color3.fromRGB(232, 238, 255),
+        Muted = Color3.fromRGB(138, 148, 180), Edge = Color3.fromRGB(56, 64, 104), Sun = Color3.fromRGB(96, 132, 255),
+        Amber = Color3.fromRGB(255, 200, 87), Rose = Color3.fromRGB(170, 96, 255), Mint = Color3.fromRGB(56, 189, 248) },
+    Aurora = { Paper = Color3.fromRGB(10, 26, 24), Card = Color3.fromRGB(16, 38, 35), Ink = Color3.fromRGB(224, 255, 246),
+        Muted = Color3.fromRGB(128, 168, 158), Edge = Color3.fromRGB(44, 86, 78), Sun = Color3.fromRGB(46, 213, 170),
+        Amber = Color3.fromRGB(251, 191, 36), Rose = Color3.fromRGB(124, 108, 255), Mint = Color3.fromRGB(163, 230, 53) },
+    Ember = { Paper = Color3.fromRGB(28, 20, 18), Card = Color3.fromRGB(38, 28, 25), Ink = Color3.fromRGB(255, 236, 220),
+        Muted = Color3.fromRGB(186, 150, 130), Edge = Color3.fromRGB(92, 66, 56), Sun = Color3.fromRGB(255, 122, 69),
+        Amber = Color3.fromRGB(255, 186, 73), Rose = Color3.fromRGB(226, 54, 74), Mint = Color3.fromRGB(122, 196, 136) },
+    Lagoon = { Paper = Color3.fromRGB(235, 246, 250), Card = Color3.fromRGB(248, 253, 255), Ink = Color3.fromRGB(9, 38, 56),
+        Muted = Color3.fromRGB(92, 124, 140), Edge = Color3.fromRGB(168, 200, 214), Sun = Color3.fromRGB(20, 160, 190),
+        Amber = Color3.fromRGB(245, 176, 65), Rose = Color3.fromRGB(37, 99, 235), Mint = Color3.fromRGB(46, 190, 140) },
+    Noir = { Paper = Color3.fromRGB(243, 240, 232), Card = Color3.fromRGB(252, 250, 245), Ink = Color3.fromRGB(20, 20, 22),
+        Muted = Color3.fromRGB(110, 110, 114), Edge = Color3.fromRGB(190, 186, 176), Sun = Color3.fromRGB(200, 58, 44),
+        Amber = Color3.fromRGB(196, 142, 52), Rose = Color3.fromRGB(140, 32, 30), Mint = Color3.fromRGB(60, 120, 102) },
+}
+local THEME_ORDER = { "Solaris", "Midnight", "Aurora", "Ember", "Lagoon", "Noir" }
+local function themeSpec(spec)
+    if type(spec) == "string" then
+        local t = THEMES[spec]
+        if t then return t, spec end
+        local low = string.lower(spec)
+        for n, v in pairs(THEMES) do
+            if string.lower(n) == low then return v, n end
+        end
+        return nil
+    end
+    if type(spec) == "table" then return spec end
+    return nil
+end
+Solaris.GetThemes = function()
+    local out = {}
+    for i, n in ipairs(THEME_ORDER) do out[i] = n end
+    return out
+end
+Solaris.GetTheme = function(name)
+    local t = type(name) == "table" and name or THEMES[name]
+    if not t and type(name) == "string" then
+        local low = string.lower(name)
+        for n, v in pairs(THEMES) do
+            if string.lower(n) == low then t = v break end
+        end
+    end
+    if not t then return nil end
+    local out = {}
+    for _, k in ipairs(CKEYS) do out[k] = t[k] end
+    return out
+end
+
 function Solaris.CreateWindow(opts)
     opts = opts or {}
     local self = setmetatable({
-        _tabs = {}, _rows = 0, _rowsList = {}, _config = {}, _closePopups = {}, _pages = {}, _pageH = {}, _pageAcc = {}, _toasts = {},
+        _tabs = {}, _rows = 0, _rowsList = {}, _config = {}, _closePopups = {}, _pages = {}, _pageH = {}, _pageAcc = {},
+        _toasts = {}, _themeHooks = {}, _themeTweens = {},
     }, Solaris)
     local BASE_C = C
     local C = setmetatable({}, { __index = BASE_C })
-    if type(opts.Theme) == "table" then for k, v in pairs(opts.Theme) do C[k] = v end end
+    local themeName, themeCustom = "Solaris", nil
+    if type(opts.Theme) == "string" then
+        local tt, canon = themeSpec(opts.Theme)
+        if tt then
+            for k, v in pairs(tt) do C[k] = v end
+            themeName = canon or opts.Theme
+        end
+    elseif type(opts.Theme) == "table" then
+        for k, v in pairs(opts.Theme) do C[k] = v end
+        themeName, themeCustom = "Custom", opts.Theme
+    end
     local FONT = (type(opts.Fonts) == "table" and opts.Fonts.Regular) or FONT
     local FONT_B = (type(opts.Fonts) == "table" and opts.Fonts.Bold) or FONT_B
     local FONT_D = (type(opts.Fonts) == "table" and opts.Fonts.Display) or FONT_D
+
+    local colorTags = setmetatable({}, { __mode = "k" })
+    local tagN = 0
+    local function keyOfCol(col, pal)
+        if typeof(col) ~= "Color3" then return nil end
+        pal = pal or C
+        for _, k in ipairs(CKEYS) do
+            local c = pal[k]
+            if c and math.abs(c.R - col.R) < 0.004 and math.abs(c.G - col.G) < 0.004 and math.abs(c.B - col.B) < 0.004 then
+                return k
+            end
+        end
+        return nil
+    end
+    local function tagOf(o)
+        local tags = colorTags[o]
+        if not tags then
+            tagN = tagN + 1
+            tags = { props = {}, seq = tagN }
+            colorTags[o] = tags
+        end
+        return tags
+    end
+    local function retagProp(o, prop, col)
+        local k = col and keyOfCol(col) or nil
+        if k then
+            tagOf(o).props[prop] = k
+        else
+            local tags = colorTags[o]
+            if tags then tags.props[prop] = nil end
+        end
+    end
+    local baseInst = inst
+    local inst = function(cls, parent, props)
+        local o = baseInst(cls, parent, props)
+        if props then
+            for k, v in pairs(props) do
+                if typeof(v) == "Color3" then retagProp(o, k, v) end
+            end
+        end
+        return o
+    end
+    local baseStroke = stroke
+    local stroke = function(p, col, t, a)
+        local st = baseStroke(p, col, t, a)
+        if col then retagProp(st, "Color", col) end
+        return st
+    end
+    local baseGrad = grad
+    local grad = function(p, c1, c2, rot)
+        local g = baseGrad(p, c1, c2, rot)
+        local k1, k2 = keyOfCol(c1), keyOfCol(c2)
+        if k1 or k2 then tagOf(g).grad = { keys = { k1, k2 }, cols = { c1, c2 } } end
+        return g
+    end
+    local baseIcon = applyIcon
+    local applyIcon = function(img, icon, color)
+        local ok = baseIcon(img, icon, color)
+        if ok and color then retagProp(img, "ImageColor3", color) end
+        return ok
+    end
     local _label = label
     local label = function(p, txt, size, col, bold, xal, font)
-        return _label(p, txt, size, col, bold, xal, font or (bold and FONT_B or FONT))
+        local l = _label(p, txt, size, col, bold, xal, font or (bold and FONT_B or FONT))
+        if col then retagProp(l, "TextColor3", col) end
+        return l
     end
 
     local TweenService = game:GetService("TweenService")
@@ -244,6 +370,10 @@ function Solaris.CreateWindow(opts)
         inst("Frame", stripeHolder, { Size = UDim2.fromOffset(12, 520), Position = UDim2.fromOffset(i * 34 - 20, -210),
             Rotation = 18, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 2 })
     end
+    local themeSweep = inst("Frame", banner, { Name = "ThemeSweep", Size = UDim2.fromOffset(110, 150),
+        Position = UDim2.fromOffset(-200, -24), Rotation = 18, BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4, Visible = false })
+    self._themeSweep = themeSweep
     local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
     bt.Position = UDim2.fromOffset(12, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = Z_OFFSET + 3
     bt.TextTransparency = 1
@@ -604,6 +734,7 @@ function Solaris.CreateWindow(opts)
                 if b.txt.TextColor3 ~= target then
                     play(b, "col", b.txt, 0.18, { TextColor3 = target })
                 end
+                retagProp(b.txt, "TextColor3", target)
             end
             local curBtn = tabBtns[idx]
             if curBtn and curBtn.scale then
@@ -816,6 +947,7 @@ function Solaris.CreateWindow(opts)
         local pct = math.max(0, math.min(1, tonumber(entry[2]) or 0))
         local col = resolveStatColor(entry[3], pct)
         h._statCol[i] = col
+        retagProp(ref.fill, "BackgroundColor3", col)
         ref.name.Text = tostring(entry[1])
         if instant then
             ref.fill.Size = UDim2.fromScale(pct, 1)
@@ -922,17 +1054,19 @@ function Solaris.CreateWindow(opts)
         lf.Position = UDim2.fromOffset(14, 284); lf.Size = UDim2.fromOffset(170, 16); lf.ZIndex = Z_OFFSET + 4
         refs.footer = lf
         local h = { _kind = "Gauge", Value = 60, Min = o.Min or 0, Max = o.Max or 100,
-            _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, _tickAnim = {}, _lit = -1,
+            _tab = tab, _obj = gauge, _stroke = gStroke, _anim = {}, _tickAnim = {}, _themeAnim = {}, _lit = -1,
             Refs = refs, _stats = stats, _statDefaults = { stats[1][3], stats[2][3] },
             _statCol = { resolveStatColor(stats[1][3], stats[1][2]), resolveStatColor(stats[2][3], stats[2][2]) } }
         function h:_paint(pct, instant)
             local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
             local prev = self._lit
+            self._pct = pct
             if prev == active and not instant then return end
             for i = 1, GAUGE_N do
                 local tk = ticks[i]
                 if i <= active then
                     tk.BackgroundColor3 = tickCols[i]
+                    retagProp(tk, "BackgroundColor3", tickCols[i])
                     tk.BackgroundTransparency = 0
                     if instant then
                         tk.Size = UDim2.fromOffset(4, 10)
@@ -944,6 +1078,7 @@ function Solaris.CreateWindow(opts)
                     end
                 else
                     tk.BackgroundColor3 = C.Edge
+                    retagProp(tk, "BackgroundColor3", C.Edge)
                     tk.BackgroundTransparency = 0.55
                     if instant then
                         tk.Size = UDim2.fromOffset(4, 10)
@@ -955,6 +1090,36 @@ function Solaris.CreateWindow(opts)
                 end
             end
             self._lit = active
+        end
+        function h:_retint(remap, anim)
+            for i = 1, GAUGE_N do
+                tickCols[i] = mixCol(C.Sun, C.Rose, (i - 1) / math.max(1, GAUGE_N - 1))
+            end
+            local pct = self._pct or 0
+            local active = math.floor(math.max(0, math.min(1, pct)) * GAUGE_N + 0.5)
+            for i = 1, GAUGE_N do
+                if i <= active then
+                    local tk = ticks[i]
+                    if anim then
+                        play(self._themeAnim, "tick" .. i, tk, 0.32, { BackgroundColor3 = tickCols[i] },
+                            Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, 0.04 + i * 0.004)
+                    else
+                        tk.BackgroundColor3 = tickCols[i]
+                    end
+                    retagProp(tk, "BackgroundColor3", tickCols[i])
+                end
+            end
+            for i = 1, 2 do
+                local d = self._statDefaults[i]
+                if d ~= nil then
+                    local nc = remap and remap(d) or d
+                    self._statDefaults[i] = nc
+                    if sameCol(self._stats[i][3], d) then self._stats[i][3] = nc end
+                end
+                local col = resolveStatColor(self._stats[i][3], self._stats[i][2])
+                self._statCol[i] = col
+                retagProp(refs.stats[i].fill, "BackgroundColor3", col)
+            end
         end
         function h:_intro(delay)
             delay = delay or 0
@@ -1059,6 +1224,7 @@ function Solaris.CreateWindow(opts)
         h.IsVisible = function() return tab._gaugeShown end
         h:SetValue(o.Value ~= nil and o.Value or 60, true)
         applyGaugeStats(h, o.Stats, true)
+        self._themeHooks[#self._themeHooks + 1] = function(remap, anim) h:_retint(remap, anim) end
         return h
     end
 
@@ -1383,7 +1549,9 @@ function Solaris.CreateWindow(opts)
                 for _, it in ipairs(items) do
                     local sel = it.val == curV
                     if it.hover then pcall(function() it.hover:Cancel() end); it.hover = nil end
-                    it.lbl.TextColor3 = sel and C.Paper or C.Ink
+                    local tc = sel and C.Paper or C.Ink
+                    it.lbl.TextColor3 = tc
+                    retagProp(it.lbl, "TextColor3", tc)
                     it.dot.Visible = sel
                     it.btn.BackgroundTransparency = sel and 0 or 1
                 end
@@ -1689,6 +1857,140 @@ function Solaris.CreateWindow(opts)
             rec.Dismiss(false)
         end)
         return toast
+    end
+
+    local function onScreen(x)
+        local p = x
+        local guard = 0
+        while p and p ~= main and guard < 40 do
+            local okV, vis = pcall(function() return p.Visible end)
+            if okV and vis == false then return false end
+            local okP, par = pcall(function() return p.Parent end)
+            if not okP then return false end
+            p = par
+            guard = guard + 1
+        end
+        return p == main
+    end
+
+    function self:GetTheme()
+        if themeCustom then return themeCustom end
+        return themeName
+    end
+    function self:GetThemes() return Solaris.GetThemes() end
+
+    function self:SetTheme(spec, o)
+        if spec == nil then spec = "Solaris" end
+        local tt, canon = themeSpec(spec)
+        if not tt then return false end
+        o = o or {}
+        local prev = {}
+        for _, k in ipairs(CKEYS) do prev[k] = C[k] end
+        for _, k in ipairs(CKEYS) do C[k] = BASE_C[k] end
+        for k, v in pairs(tt) do C[k] = v end
+        if type(spec) == "string" then
+            themeName, themeCustom = canon or spec, nil
+        else
+            themeName, themeCustom = "Custom", spec
+        end
+        for _, tw in ipairs(self._themeTweens) do pcall(function() tw:Cancel() end) end
+        self._themeTweens = {}
+        local anim = not o.instant
+        local function remap(col)
+            local k = keyOfCol(col, prev)
+            if k then return C[k] end
+            return col
+        end
+        for _, hook in ipairs(self._themeHooks) do pcall(hook, remap, anim) end
+        local pool = {}
+        for obj, tags in pairs(colorTags) do
+            local okR, alive = pcall(function() return obj.Parent ~= nil end)
+            if okR and alive then
+                pool[#pool + 1] = { obj = obj, tags = tags, on = anim and onScreen(obj) }
+            end
+        end
+        table.sort(pool, function(a, b) return (a.tags.seq or 0) < (b.tags.seq or 0) end)
+        local onN = 0
+        for _, e in ipairs(pool) do if e.on then onN = onN + 1 end end
+        local rank = 0
+        for _, e in ipairs(pool) do
+            local obj, tags = e.obj, e.tags
+            local delay = 0
+            if e.on then
+                rank = rank + 1
+                delay = math.min(0.12, (rank - 1) / math.max(1, onN - 1) * 0.12)
+            end
+            if tags.grad then
+                local gd = tags.grad
+                local c1 = (gd.keys[1] and C[gd.keys[1]]) or gd.cols[1]
+                local c2 = (gd.keys[2] and C[gd.keys[2]]) or gd.cols[2]
+                if c1 and c2 then
+                    local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, c1), ColorSequenceKeypoint.new(1, c2) })
+                    pcall(function() obj.Color = cs end)
+                end
+            end
+            for prop, key in pairs(tags.props) do
+                local target = C[key]
+                if target then
+                    if e.on then
+                        local tw = TweenService:Create(obj, TweenInfo.new(0.34, Enum.EasingStyle.Cubic,
+                            Enum.EasingDirection.Out, 0, false, delay), { [prop] = target })
+                        tw:Play()
+                        self._themeTweens[#self._themeTweens + 1] = tw
+                    else
+                        pcall(function() obj[prop] = target end)
+                    end
+                end
+            end
+        end
+        local sw = self._themeSweep
+        if anim then
+            if sw then
+                self._themeSeq = (self._themeSeq or 0) + 1
+                local mySeq = self._themeSeq
+                sw.Visible = true
+                sw.Position = UDim2.fromOffset(-180, -24)
+                sw.BackgroundTransparency = 1
+                play(self, "_themeSweepMove", sw, 0.56, { Position = UDim2.fromOffset(W + 140, -24) },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(self, "_themeSweepIn", sw, 0.16, { BackgroundTransparency = 0.45 },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                local outTw = play(self, "_themeSweepOut", sw, 0.34, { BackgroundTransparency = 1 },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0.2)
+                outTw.Completed:Connect(function()
+                    if self._themeSeq == mySeq then sw.Visible = false end
+                end)
+            end
+            play(self, "_themeStripe", stripeHolder, 0.18, { Position = UDim2.new(1, -270 + 26, 0, -20) },
+                Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            play(self, "_themeStripeBack", stripeHolder, 0.36, { Position = UDim2.new(1, -270, 0, -20) },
+                Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.18)
+            if pillSheen then
+                pillSheen.Position = UDim2.fromOffset(-24, -8)
+                pillSheen.BackgroundTransparency = 0.5
+                play(tabAnim, "themeSheen", pillSheen, 0.46, {
+                    Position = UDim2.fromOffset(TAB_W + 36, -8), BackgroundTransparency = 0.94,
+                }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            end
+            for i, row in ipairs(self._rowsList) do
+                local a = row._accent
+                if a and onScreen(a) then
+                    local d = 0.04 + math.min(0.16, i * 0.012)
+                    play(row, "_themeAccent", a, 0.14, { Size = UDim2.fromOffset(row._accentW + 6, row._accentH) },
+                        Enum.EasingStyle.Quad, Enum.EasingDirection.Out, d)
+                    play(row, "_themeAccentBack", a, 0.30, { Size = UDim2.fromOffset(row._accentW, row._accentH) },
+                        Enum.EasingStyle.Back, Enum.EasingDirection.Out, d + 0.14)
+                end
+            end
+            if badge and badge.Visible then pulseBadge() end
+        else
+            if sw then sw.Visible = false; sw.BackgroundTransparency = 1 end
+            if pillSheen then
+                pillSheen.BackgroundTransparency = 0.94
+                pillSheen.Position = UDim2.fromOffset(-24, -8)
+            end
+        end
+        return true
     end
 
     local openPos = UDim2.new(main.Position.X.Scale, main.Position.X.Offset,
