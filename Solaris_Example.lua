@@ -1,5 +1,5 @@
 -- SOLARIS UI Library 完整示例
--- 演示窗口定制、动态面板、选项卡、全部控件、取值/改值、配置读写与通知
+-- 演示窗口定制、多主题切换、动态面板、选项卡、全部控件、取值/改值、配置读写与通知
 
 local LIB_URLS = {
     "https://raw.githubusercontent.com/WasKKal/SOLARIS-UI-Library/main/Solaris.lua",
@@ -46,7 +46,7 @@ local Win = Solaris.CreateWindow({
         Min = 0, -- 数值量程下限 决定脉冲环扩散强度
         Max = 100, -- 数值量程上限
     },
-    -- Theme = { Sun = Color3.fromRGB(255, 122, 61) }, -- 覆盖任意调色板键 可选
+    Theme = "Solaris", -- 初始主题 内置 Solaris / Midnight / Aurora / Ember / Lagoon / Noir 也可直接传表覆盖任意调色板键
     -- Fonts = { Regular = Enum.Font.Gotham, Bold = Enum.Font.GothamBold, Display = Enum.Font.GothamBlack }, -- 覆盖字体 可选
     OnScale = function(scale) -- 比例切换时追加回调 不覆盖默认切换行为
         print("[Solaris] 当前比例", math.floor(scale * 100 + 0.5) .. "%")
@@ -232,6 +232,16 @@ System:AddToggle({
     end,
 })
 
+System:AddDropdown({
+    Title = "Theme",
+    Info = "运行时切换主题 带分层过渡与擦色动画",
+    Options = Solaris.GetThemes(),
+    Default = Win:GetTheme(),
+    Callback = function(v)
+        Win:SetTheme(v)
+    end,
+})
+
 System:AddButton({
     Title = "Mutate Controls",
     Info = "动态改写控件值",
@@ -248,7 +258,8 @@ System:AddButton({
         ping:SetValue(108) -- 同步滑条 按延迟自动配色
         gauge:SetStatColor("PING", Color3.fromRGB(94, 234, 212)) -- 动态改进度条颜色 后续拖动恢复延迟配色
         Win:SetRPM(120) -- 动态改徽章数值 数字弹跳 + 脉冲环扩散
-        Win:ShowNotify({ Title = "已改写", Info = "Toggles / Slider / Dropdown / Color", Accent = Color3.fromRGB(74, 178, 128) })
+        Win:SetTheme("Midnight") -- 运行时切换主题 全窗分层过渡 + 标题栏扫光
+        Win:ShowNotify({ Title = "已改写", Info = "Toggles / Slider / Dropdown / Theme", Accent = Color3.fromRGB(74, 178, 128) })
     end,
 })
 
@@ -280,6 +291,9 @@ System:AddButton({
 -- Win:SetRPM(120) / Win:GetRPM() -- 动态改徽章数字 带数字弹跳与脉冲环扩散
 -- Win:SetRPMBadge({ Label = "SPD", Min = 0, Max = 300 }) -- 运行时改徽章标签与量程
 -- Win:SetRPMVisible(false) / Win:SetRPMVisible(true) -- 徽章收起与弹出
+-- Win:SetTheme("Aurora") / Win:SetTheme({ Paper = Color3.fromRGB(...) }, { instant = true }) -- 运行时切换内置或自定义主题
+-- Win:GetTheme() -- 当前主题名 自定义主题时返回主题表
+-- Solaris.GetThemes() / Solaris.GetTheme("Noir") -- 内置主题名列表与主题色表副本
 
 Win:ShowNotify({
     Title = "Ready",
