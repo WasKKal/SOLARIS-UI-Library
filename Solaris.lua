@@ -1569,8 +1569,9 @@ function Solaris.CreateWindow(opts)
                         BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 62 })
                     corner(ib, 8)
                     local txt = label(ib, tostring(vv), 12, C.Ink, true)
-                    txt.Position = UDim2.fromOffset(12, 0); txt.Size = UDim2.new(1, -28, 1, 0); txt.ZIndex = Z_OFFSET + 63
-                    local dot = inst("Frame", ib, { Size = UDim2.fromOffset(6, 6), Position = UDim2.new(1, -16, 0.5, -3),
+                    txt.Position = UDim2.fromOffset(12, 0); txt.Size = UDim2.new(1, -34, 1, 0); txt.ZIndex = Z_OFFSET + 63
+                    local dot = inst("Frame", ib, { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, -12, 0.5, 0),
                         BackgroundColor3 = C.Paper, BorderSizePixel = 0, Visible = false, ZIndex = 63 })
                     corner(dot, 3)
                     local it = { btn = ib, val = vv, lbl = txt, dot = dot }
