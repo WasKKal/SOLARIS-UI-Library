@@ -372,7 +372,7 @@ function Solaris.CreateWindow(opts)
     end
     local themeSweep = inst("Frame", banner, { Name = "ThemeSweep", Size = UDim2.fromOffset(110, 150),
         Position = UDim2.fromOffset(-200, -24), Rotation = 18, BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 4, Visible = false })
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Visible = false })
     self._themeSweep = themeSweep
     local bt = label(banner, opts.WindowTitle or "SOLARIS", 34, C.Ink, true, nil, FONT_D)
     bt.Position = UDim2.fromOffset(12, 10); bt.Size = UDim2.fromOffset(280, 44); bt.ZIndex = Z_OFFSET + 3
@@ -1256,6 +1256,7 @@ function Solaris.CreateWindow(opts)
         function tab:AddButton(o) return self._win:_row("Button", o, self) end
         function tab:AddSlider(o) return self._win:_row("Slider", o, self) end
         function tab:AddDropdown(o) return self._win:_row("Dropdown", o, self) end
+        function tab:AddInput(o) return self._win:_row("Input", o, self) end
         function tab:AddParagraph(o) return self._win:_row("Paragraph", o, self) end
         function tab:AddColorPicker(o) return self._win:_row("ColorPicker", o, self) end
         function tab:AddGauge(o)
@@ -1621,6 +1622,8 @@ function Solaris.CreateWindow(opts)
                 end
                 local finalY = up and (topY - 4 - usedH) or (botY + 4)
                 local startY = up and (topY - 4) or (botY + 4)
+                menuState.startY = startY
+                menuState.ox = ox
                 menu.Position = UDim2.fromOffset(ox, startY)
                 menu.Size = UDim2.fromOffset(MENU_W, 1)
                 menu.GroupTransparency = 0.25
@@ -1646,17 +1649,20 @@ function Solaris.CreateWindow(opts)
                 if not menuOpen then return end
                 menuOpen = false
                 if outsideConn then pcall(function() outsideConn:Disconnect() end); outsideConn = nil end
-                play(menuState, "arrow", arrow, 0.16, { Rotation = 0 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+                play(menuState, "arrow", arrow, 0.22, { Rotation = 0 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                 if instant then
                     menu.Visible = false
                     menu.GroupTransparency = 0
                     menuStroke.Transparency = 0
                     return
                 end
-                local t = play(menuState, "menu", menu, 0.14, { Size = UDim2.fromOffset(MENU_W, 1), GroupTransparency = 1 },
-                    Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-                play(menuState, "menuStroke", menuStroke, 0.14, { Transparency = 1 },
-                    Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                local t = play(menuState, "menu", menu, 0.26, {
+                    Size = UDim2.fromOffset(MENU_W, 1),
+                    Position = UDim2.fromOffset(menuState.ox or menu.Position.X.Offset, menuState.startY or menu.Position.Y.Offset),
+                    GroupTransparency = 1,
+                }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+                play(menuState, "menuStroke", menuStroke, 0.26, { Transparency = 1 },
+                    Enum.EasingStyle.Quart, Enum.EasingDirection.In)
                 t.Completed:Connect(function()
                     if not menuOpen then
                         menu.Visible = false
@@ -1688,6 +1694,70 @@ function Solaris.CreateWindow(opts)
             capBtn.MouseButton1Click:Connect(function()
                 if menuOpen then closeMenu() else openMenu() end
             end)
+        elseif kind == "Input" then
+            local def = o.Default ~= nil and tostring(o.Default) or (o.Value ~= nil and tostring(o.Value) or "")
+            local placeholder = o.Placeholder ~= nil and tostring(o.Placeholder)
+                or (o.PlaceholderText ~= nil and tostring(o.PlaceholderText) or "Type here...")
+            obj.Value = def
+            local internal, focused, focusState = false, false, {}
+            local field = inst("Frame", card, { Name = "InputField", Size = UDim2.fromOffset(148, 28),
+                Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+                BackgroundColor3 = C.Paper, BorderSizePixel = 0, ZIndex = 3 })
+            corner(field, 14)
+            local fieldStroke = stroke(field, C.Edge, 1, 0)
+            local box = inst("TextBox", card, { Name = "InputBox", Size = UDim2.fromOffset(124, 28),
+                Position = UDim2.new(1, -148, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+                BackgroundTransparency = 1, BorderSizePixel = 0, Text = def,
+                PlaceholderText = placeholder, PlaceholderColor3 = C.Muted, TextColor3 = C.Ink,
+                TextSize = o.TextSize or 12, Font = FONT, TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Center, ClearTextOnFocus = o.ClearTextOnFocus == true,
+                MaxLength = o.MaxLength or 0, NumbersOnly = o.NumbersOnly == true,
+                ReadOnly = o.ReadOnly == true, Active = o.Disabled ~= true, ZIndex = Z_OFFSET + 4 })
+            local function setFocusVisual(on)
+                focused = on
+                local bg, bd = on and C.Card or C.Paper, on and C.Sun or C.Edge
+                retagProp(field, "BackgroundColor3", bg)
+                retagProp(fieldStroke, "Color", bd)
+                play(focusState, "bg", field, 0.16, { BackgroundColor3 = bg },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(focusState, "st", fieldStroke, 0.16, { Color = bd },
+                    Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                play(obj, "_focusAccent", accent, 0.22,
+                    { Size = UDim2.fromOffset(accentW + (on and 3 or 0), rowh + 10) },
+                    Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            end
+            box.Focused:Connect(function()
+                if not focused then setFocusVisual(true) end
+            end)
+            box.FocusLost:Connect(function()
+                if focused then setFocusVisual(false) end
+            end)
+            box:GetPropertyChangedSignal("Text"):Connect(function()
+                if internal then return end
+                obj.Value = box.Text
+                if obj._configKey then self._config[obj._configKey] = box.Text end
+                emit(box.Text)
+            end)
+            function obj:SetValue(v, fire)
+                local s = tostring(v == nil and "" or v)
+                internal = true
+                box.Text = s
+                internal = false
+                self.Value = s
+                if self._configKey then self._win._config[self._configKey] = s end
+                if fire then emit(s) end
+            end
+            obj.Set = function(self, v) self:SetValue(v) end
+            function obj:SetPlaceholder(s)
+                box.PlaceholderText = tostring(s == nil and "" or s)
+            end
+            function obj:SetDisabled(b)
+                box.Active = not b
+                for _, c in ipairs(card:GetChildren()) do
+                    if c:IsA("GuiButton") then c.Active = not b end
+                end
+            end
+            obj._win = self
         elseif kind == "Paragraph" then
             sub.Text = o.Text or ""
             sub.Size = UDim2.new(1, -32, 0, rowh - 28); sub.Position = UDim2.fromOffset(15, 26); sub.TextWrapped = true
