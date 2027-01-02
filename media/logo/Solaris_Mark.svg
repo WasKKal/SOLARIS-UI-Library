@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+
+  <defs>
+    <linearGradient id="mksun" x1="0" y1="176" x2="0" y2="292" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB703"/>
+      <stop offset="0.52" stop-color="#FF6B35"/>
+      <stop offset="1" stop-color="#E63946"/>
+    </linearGradient>
+    <clipPath id="mkclip"><circle cx="256" cy="256" r="243"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="243" fill="none" stroke="#2B1B17" stroke-width="13"/>
+  <g clip-path="url(#mkclip)">
+    <circle cx="256" cy="256" r="243" fill="#FFF6E8"/>
+    <g>
+      <line x1="111.23" y1="261.23" x2="77.98" y2="254.16" stroke="#FFB703" stroke-width="11" stroke-linecap="round"/>
+    <line x1="121.87" y1="229.45" x2="91.05" y2="215.08" stroke="#FFA90C" stroke-width="11" stroke-linecap="round"/>
+    <line x1="139.37" y1="200.88" x2="112.58" y2="179.95" stroke="#FF9B16" stroke-width="11" stroke-linecap="round"/>
+    <line x1="162.86" y1="176.98" x2="141.46" y2="150.56" stroke="#FF8D1F" stroke-width="11" stroke-linecap="round"/>
+    <line x1="191.12" y1="158.98" x2="176.22" y2="128.42" stroke="#FF7F28" stroke-width="11" stroke-linecap="round"/>
+    <line x1="222.71" y1="147.79" x2="215.06" y2="114.66" stroke="#FF7131" stroke-width="11" stroke-linecap="round"/>
+    <line x1="256.00" y1="144.00" x2="256.00" y2="110.00" stroke="#FD6637" stroke-width="11" stroke-linecap="round"/>
+    <line x1="289.29" y1="147.79" x2="296.94" y2="114.66" stroke="#F95F39" stroke-width="11" stroke-linecap="round"/>
+    <line x1="320.88" y1="158.98" x2="335.78" y2="128.42" stroke="#F5573C" stroke-width="11" stroke-linecap="round"/>
+    <line x1="349.14" y1="176.98" x2="370.54" y2="150.56" stroke="#F1503E" stroke-width="11" stroke-linecap="round"/>
+    <line x1="372.63" y1="200.88" x2="399.42" y2="179.95" stroke="#EE4841" stroke-width="11" stroke-linecap="round"/>
+    <line x1="390.13" y1="229.45" x2="420.95" y2="215.08" stroke="#EA4143" stroke-width="11" stroke-linecap="round"/>
+    <line x1="400.77" y1="261.23" x2="434.02" y2="254.16" stroke="#E63946" stroke-width="11" stroke-linecap="round"/>
+    </g>
+    <path d="M 140,292 A 116,116 0 0 1 372,292 Z" fill="url(#mksun)"/>
+    <circle cx="256" cy="256" r="221" fill="none" stroke="#C9A27A" stroke-width="2.5" opacity="0.9"/>
+    <line x1="112" y1="292" x2="400" y2="292" stroke="#2B1B17" stroke-width="15" stroke-linecap="round"/>
+    <line x1="210.0" y1="328" x2="302.0" y2="328" stroke="#C9A27A" stroke-width="7" stroke-linecap="round" opacity="0.85"/>
+    <line x1="226.0" y1="348" x2="286.0" y2="348" stroke="#C9A27A" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+    <line x1="240.0" y1="366" x2="272.0" y2="366" stroke="#C9A27A" stroke-width="7" stroke-linecap="round" opacity="0.38"/>
+  </g>
+
+</svg>
