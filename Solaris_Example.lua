@@ -82,7 +82,7 @@ local gauge = General:AddGauge({
 -- 统计进度条改值与改色均带微动效 填充与颜色过渡 + 扫光 + 亮边脉冲 + 标签闪色 传入末参 true 可即时落位
 -- SetStatColor(key, nil) 恢复初始颜色规则 键可为索引 1/2 或统计名称（忽略大小写）
 
--- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 下拉展开 / 页签滑块拉伸扫光 / 面板刻度扫入 / 通知滑入淡出
+-- 所有交互均带过渡动画 开关滑钮 / 滑条填充 / 按钮按压 / 输入框聚焦 / 下拉展开收起 / 页签滑块拉伸扫光 / 面板刻度扫入 / 通知滑入淡出
 
 -- 通用控件参数
 -- Title / Info / Default / Callback / ConfigKey
@@ -147,6 +147,19 @@ local preset = General:AddDropdown({
     end,
 })
 
+-- 文本输入 支持 Default / Placeholder / MaxLength / NumbersOnly / ClearTextOnFocus / ConfigKey
+-- 可用 SetValue(v, fire) / SetPlaceholder(s) / Get() / SetDisabled(b) 聚焦时描边高亮 色条挺起
+local callsign = General:AddInput({
+    Title = "Callsign",
+    Info = "实时回调 · 聚焦高亮 · 写入配置",
+    Default = "SOLARIS-78",
+    Placeholder = "Enter callsign...",
+    ConfigKey = "callsign",
+    Callback = function(v)
+        print("[Solaris] Callsign =", v)
+    end,
+})
+
 -- 颜色选择 点击色块在预设色之间循环 也可 SetValue(Color3.fromRGB(...))
 local accent = General:AddColorPicker({
     Title = "Accent Color",
@@ -168,7 +181,8 @@ local apply = General:AddButton({
             Title = "Ready",
             Info = "Master=" .. tostring(cfg.master)
                 .. " · FPS=" .. tostring(cfg.fps)
-                .. " · " .. tostring(cfg.preset),
+                .. " · " .. tostring(cfg.preset)
+                .. " · " .. tostring(cfg.callsign),
         })
     end,
 })
@@ -251,6 +265,7 @@ System:AddButton({
         fps:SetValue(144)
         preset:SetOptions({ "Aurora", "Solaris", "Noir" })
         preset:SetValue("Solaris")
+        callsign:SetValue("NOIR-99", true)
         accent:SetValue(Color3.fromRGB(255, 107, 53))
         apply:SetText("APPLIED")
         glow:SetCallback(function(v) print("[Solaris] Glow 回调已替换 =", v) end)
