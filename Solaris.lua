@@ -879,7 +879,7 @@ function Solaris.CreateWindow(opts)
                     local fresh = (not g.Visible) or g.GroupTransparency > 0.999
                     if fresh then
                         g.Visible = true
-                        g.Position = UDim2.fromOffset(-16, 152)
+                        g.Position = UDim2.fromOffset(0, 152)
                         g.GroupTransparency = 1
                         h._stroke.Transparency = 1
                     end
@@ -892,7 +892,7 @@ function Solaris.CreateWindow(opts)
                     if fresh and h._intro then h:_intro(inDelay + 0.05) end
                 elseif g.Visible then
                     local myH = h
-                    local tw = play(h._anim, "show", g, 0.16, { Position = UDim2.fromOffset(-12, 152) },
+                    local tw = play(h._anim, "show", g, 0.16, { Position = UDim2.fromOffset(4, 152) },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
                     play(h._anim, "fade", g, 0.16, { GroupTransparency = 1 },
                         Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
@@ -1022,7 +1022,7 @@ function Solaris.CreateWindow(opts)
         for i = 1, GAUGE_N do
             local a = (i - 1) / GAUGE_N * math.pi * 2
             local tk = inst("Frame", ring, { Name = "Tick" .. i, Size = UDim2.fromOffset(4, 10), AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.fromOffset(70 + math.sin(a) * 59, 70 - math.cos(a) * 59),
+                Position = UDim2.fromOffset(70 + math.sin(a) * 57, 70 - math.cos(a) * 57),
                 Rotation = math.deg(a), BackgroundColor3 = C.Edge, BackgroundTransparency = 0.55,
                 BorderSizePixel = 0, ZIndex = 4 })
             corner(tk, 2)
